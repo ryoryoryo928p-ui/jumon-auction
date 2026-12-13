@@ -106,6 +106,7 @@ hr{border:none;border-top:1px dashed var(--line);margin:12px 0}
 <span>目標 <b id="hud-goal"></b></span>
 </div>
 <div class="bar"><div id="hud-bar"></div></div>
+<div class="tag" id="hud-curse" style="margin-top:4px"></div>
 <div class="row" style="margin-top:6px">
 <button class="btn small" id="btn-inventory">所持品</button>
 <button class="btn small" id="btn-codex2">図鑑</button>
@@ -118,7 +119,10 @@ hr{border:none;border-top:1px dashed var(--line);margin:12px 0}
 
 <script>
 "use strict";
-const VERSION="v0.2";
+const VERSION="v0.3";
+const AUCTION_WHOLESALE=0.76; // NPC auction limits (buy cheap)
+const SALE_RETAIL=1.22;      // next-day buyer offers (sell dear)
+const FINAL_FACTOR=1.28;     // day-7 VIP sell auction limits
 const $=id=>document.getElementById(id);
 const app=$("app");
 const yen=n=>"¥"+Math.round(n).toLocaleString("ja-JP");
@@ -135,34 +139,34 @@ const GENRES={wa:{name:"和風",cls:"g-wa",curseName:"怨念"},west:{name:"西�
 // value: [min,max] true value range; curse base 1-5
 const ITEMS=[
 // 和風 8
-{id:"doll2",name:"髪の伸びる日本人形",genre:"wa",icon:"🎎",value:[90000,220000],curse:4,desc:"毎年、髪を切ってもらいに来るという。切った髪はどこへ行くのか誰も知らない。",husband:true},
-{id:"katana",name:"曰く付きの脇差",genre:"wa",icon:"🗡️",value:[120000,300000],curse:4,desc:"持ち主が三代続けて同じ夢を見たという。夢の内容は記録に残っていない。",husband:true},
-{id:"juzu",name:"千手観音の数珠",genre:"wa",icon:"📿",value:[50000,130000],curse:2,desc:"珠の数が数えるたびに違う。多い日は、誰かが一緒に数えている。",purify:true},
-{id:"mirror",name:"覗き込む手鏡",genre:"wa",icon:"🪞",value:[60000,160000],curse:3,desc:"裏面に家紋。鏡面には、たまに自分の後ろに立つ誰かが映る。",husband:true},
-{id:"kimono",name:"花嫁の打掛",genre:"wa",icon:"👘",value:[80000,200000],curse:3,desc:"一度も着られなかった打掛。袖を通すと、知らない祝い歌が聞こえるという。"},
-{id:"bell",name:"鳴らない風鈴",genre:"wa",icon:"🎐",value:[50000,110000],curse:2,desc:"風が吹いても鳴らない。鳴るのは、誰もいないはずの部屋でだけ。"},
-{id:"box",name:"開かずの文箱",genre:"wa",icon:"📦",value:[70000,190000],curse:3,desc:"中から時々、紙をめくる音がする。鍵はとっくに失われている。"},
-{id:"mask",name:"能面「般若」",genre:"wa",icon:"🎭",value:[100000,260000],curse:5,desc:"角度によって表情が変わる、というより、見ている間に変わる。"},
+{id:"doll2",name:"髪の伸びる日本人形",genre:"wa",icon:"🎎",value:[70000,190000],curse:4,desc:"毎年、髪を切ってもらいに来るという。切った髪はどこへ行くのか誰も知らない。",husband:true},
+{id:"katana",name:"曰く付きの脇差",genre:"wa",icon:"🗡️",value:[80000,210000],curse:4,desc:"持ち主が三代続けて同じ夢を見たという。夢の内容は記録に残っていない。",husband:true},
+{id:"juzu",name:"千手観音の数珠",genre:"wa",icon:"📿",value:[60000,190000],curse:2,desc:"珠の数が数えるたびに違う。多い日は、誰かが一緒に数えている。",purify:true},
+{id:"mirror",name:"覗き込む手鏡",genre:"wa",icon:"🪞",value:[65000,185000],curse:3,desc:"裏面に家紋。鏡面には、たまに自分の後ろに立つ誰かが映る。",husband:true},
+{id:"kimono",name:"花嫁の打掛",genre:"wa",icon:"👘",value:[70000,190000],curse:3,desc:"一度も着られなかった打掛。袖を通すと、知らない祝い歌が聞こえるという。"},
+{id:"bell",name:"鳴らない風鈴",genre:"wa",icon:"🎐",value:[55000,175000],curse:2,desc:"風が吹いても鳴らない。鳴るのは、誰もいないはずの部屋でだけ。"},
+{id:"box",name:"開かずの文箱",genre:"wa",icon:"📦",value:[65000,185000],curse:3,desc:"中から時々、紙をめくる音がする。鍵はとっくに失われている。"},
+{id:"mask",name:"能面「般若」",genre:"wa",icon:"🎭",value:[70000,185000],curse:5,desc:"角度によって表情が変わる、というより、見ている間に変わる。"},
 // 西洋 8
-{id:"paint",name:"呪いの肖像画",genre:"west",icon:"🖼️",value:[110000,300000],curse:4,desc:"描かれた男の目が、飾る部屋のドアを常に見ているという。"},
-{id:"candle",name:"銀の燭台",genre:"west",icon:"🕯️",value:[60000,150000],curse:2,desc:"火を灯すと、炎が風もないのに何かへ向かって傾く。"},
-{id:"contract",name:"悪魔との契約書（写し）",genre:"west",icon:"📜",value:[130000,300000],curse:5,desc:"写しのはずなのに、署名欄だけが新しい。血の色をしている。"},
-{id:"clock",name:"止まった懐中時計",genre:"west",icon:"🕰️",value:[70000,170000],curse:3,desc:"持ち主の最期の時刻で止まっている。だが針は時々、進む。"},
-{id:"goblet",name:"血の聖杯",genre:"west",icon:"🍷",value:[90000,230000],curse:4,desc:"水を注ぐと、うっすら赤く色づく。味は、鉄の味がするという。"},
-{id:"key",name:"開かない扉の鍵",genre:"west",icon:"🗝️",value:[50000,120000],curse:2,desc:"合う扉は存在しないはずなのに、夜中、鍵穴を探す音がする。"},
-{id:"dollw",name:"アンティーク・ドール",genre:"west",icon:"🧸",value:[80000,210000],curse:3,desc:"陶器の目が、瞬きをしたのを見たという証言が複数ある。"},
-{id:"music",name:"オルゴール「子守唄」",genre:"west",icon:"🎵",value:[60000,160000],curse:3,desc:"ゼンマイを巻いていないのに、午前二時に鳴ることがある。"},
+{id:"paint",name:"呪いの肖像画",genre:"west",icon:"🖼️",value:[75000,205000],curse:4,desc:"描かれた男の目が、飾る部屋のドアを常に見ているという。"},
+{id:"candle",name:"銀の燭台",genre:"west",icon:"🕯️",value:[65000,195000],curse:2,desc:"火を灯すと、炎が風もないのに何かへ向かって傾く。"},
+{id:"contract",name:"悪魔との契約書（写し）",genre:"west",icon:"📜",value:[80000,210000],curse:5,desc:"写しのはずなのに、署名欄だけが新しい。血の色をしている。"},
+{id:"clock",name:"止まった懐中時計",genre:"west",icon:"🕰️",value:[65000,185000],curse:3,desc:"持ち主の最期の時刻で止まっている。だが針は時々、進む。"},
+{id:"goblet",name:"血の聖杯",genre:"west",icon:"🍷",value:[70000,195000],curse:4,desc:"水を注ぐと、うっすら赤く色づく。味は、鉄の味がするという。"},
+{id:"key",name:"開かない扉の鍵",genre:"west",icon:"🗝️",value:[55000,185000],curse:2,desc:"合う扉は存在しないはずなのに、夜中、鍵穴を探す音がする。"},
+{id:"dollw",name:"アンティーク・ドール",genre:"west",icon:"🧸",value:[70000,190000],curse:3,desc:"陶器の目が、瞬きをしたのを見たという証言が複数ある。"},
+{id:"music",name:"オルゴール「子守唄」",genre:"west",icon:"🎵",value:[65000,185000],curse:3,desc:"ゼンマイを巻いていないのに、午前二時に鳴ることがある。"},
 // 現代 8
-{id:"phone",name:"事故物件のスマホ",genre:"mod",icon:"📱",value:[60000,170000],curse:3,desc:"電源が入らないはずなのに、着信履歴だけが増えていく。"},
-{id:"sd",name:"心霊写真のSDカード",genre:"mod",icon:"💾",value:[50000,140000],curse:2,desc:"消しても消しても、同じ一枚が復活する。写っている顔が少しずつ近づいている。"},
-{id:"camera",name:"配信で使われたカメラ",genre:"mod",icon:"📷",value:[90000,240000],curse:4,desc:"有名心霊配信者が失踪直前まで使っていた。レンズの向こう側が、時々こちらを見ている。"},
-{id:"game",name:"セーブデータの消えないゲーム機",genre:"mod",icon:"🎮",value:[50000,130000],curse:2,desc:"初期化しても、知らない名前のセーブデータが一つ残る。プレイ時間は増え続けている。"},
-{id:"tape",name:"再生できないビデオテープ",genre:"mod",icon:"📼",value:[70000,190000],curse:4,desc:"ラベルには日付だけ。その日付は、まだ来ていない。"},
-{id:"shoes",name:"玄関に揃えられる靴",genre:"mod",icon:"👟",value:[50000,110000],curse:2,desc:"片付けても、朝には玄関に揃っている。サイズは持ち主のものではない。"},
-{id:"radio",name:"深夜だけ受信するラジオ",genre:"mod",icon:"📻",value:[60000,150000],curse:3,desc:"午前二時、存在しない局から、明日のニュースが流れることがある。"},
-{id:"umbrella",name:"濡れたままの傘",genre:"mod",icon:"☂️",value:[50000,120000],curse:3,desc:"晴れた日でも濡れている。差すと、雨音だけが聞こえるという。"},
+{id:"phone",name:"事故物件のスマホ",genre:"mod",icon:"📱",value:[65000,185000],curse:3,desc:"電源が入らないはずなのに、着信履歴だけが増えていく。"},
+{id:"sd",name:"心霊写真のSDカード",genre:"mod",icon:"💾",value:[60000,195000],curse:2,desc:"消しても消しても、同じ一枚が復活する。写っている顔が少しずつ近づいている。"},
+{id:"camera",name:"配信で使われたカメラ",genre:"mod",icon:"📷",value:[70000,195000],curse:4,desc:"有名心霊配信者が失踪直前まで使っていた。レンズの向こう側が、時々こちらを見ている。"},
+{id:"game",name:"セーブデータの消えないゲーム機",genre:"mod",icon:"🎮",value:[60000,195000],curse:2,desc:"初期化しても、知らない名前のセーブデータが一つ残る。プレイ時間は増え続けている。"},
+{id:"tape",name:"再生できないビデオテープ",genre:"mod",icon:"📼",value:[65000,190000],curse:4,desc:"ラベルには日付だけ。その日付は、まだ来ていない。"},
+{id:"shoes",name:"玄関に揃えられる靴",genre:"mod",icon:"👟",value:[55000,175000],curse:2,desc:"片付けても、朝には玄関に揃っている。サイズは持ち主のものではない。"},
+{id:"radio",name:"深夜だけ受信するラジオ",genre:"mod",icon:"📻",value:[65000,185000],curse:3,desc:"午前二時、存在しない局から、明日のニュースが流れることがある。"},
+{id:"umbrella",name:"濡れたままの傘",genre:"mod",icon:"☂️",value:[60000,180000],curse:3,desc:"晴れた日でも濡れている。差すと、雨音だけが聞こえるという。"},
 ];
-const FINAL_ITEM={id:"final",name:"店長の私物――封印された小箱",genre:"wa",icon:"🎁",value:[280000,280000],curse:5,desc:"店長が失踪した夜、店の金庫に残されていた。雛子はこの箱について、何も言おうとしない。"};
+const FINAL_ITEM={id:"final",name:"鍵穴が3つある小箱",genre:"wa",icon:"🗝️",value:[0,0],curse:5,desc:"店長が失踪した夜、カウンターに置かれていた。鍵穴が3つある。売り物ではない。雛子はこの箱について、何も言おうとしない。"};
 
 // affinity: genre multipliers; curseLove: added per curse point (negative = prefers weak)
 const NPCS=[
@@ -172,7 +176,7 @@ lines:{bid:["「……もう少しだけ、付き合いますよ」","「主人�
 lines:{bid:["「その程度か。話にならんな」","「金で負ける趣味はない」"],near:["「……ちっ」蒼真の笑みが消えた。","「いや、まだだ。まだ降りん」"],drop:["「……興味が失せただけだ」"],win:["「当然の結果だ」"]}},
 {id:"misaki",name:"廃墟のミサキ",age:24,role:"心霊配信者",aff:{wa:0.65,west:0.7,mod:1.35},curseLove:0.03,budget:[200000,400000],raise:[0.08,0.18],volatile:true,
 lines:{bid:["「これ、配信でバズるやつじゃん！」","「視聴者も見てるよ〜？」"],near:["「うっ……経費、経費……」","ミサキがスマホで残高を確認している。"],drop:["「あー、無理無理。撤退！」"],win:["「今夜の配信、神回確定！」"]}},
-{id:"mio",name:"霧島澪",age:35,role:"祓い屋",aff:{wa:0.95,west:0.95,mod:0.95},curseLove:0.16,budget:[200000,260000],raise:[0.06,0.12],
+{id:"mio",name:"霧島澪",age:35,role:"祓い屋",aff:{wa:0.95,west:0.95,mod:0.95},curseLove:0.08,budget:[200000,260000],raise:[0.06,0.12],
 lines:{bid:["「その呪い、私が引き取る」","「放っておけば、誰かが死ぬ」"],near:["「……資金が、底をつく」","澪が静かに息を吐いた。"],drop:["「……仕方ない。せめて、祓いは任せて」"],win:["「よかった。これで誰も傷つかない」"]}},
 {id:"reseller",name:"転売屋のおっさん",age:52,role:"転売屋",aff:{wa:0.85,west:0.85,mod:0.85},curseLove:-0.02,budget:[220000,340000],raise:[0.05,0.1],marketCap:true,
 lines:{bid:["「ま、ここまでは出せるわ」","「相場ってもんがあるやろ」"],near:["「あかん、これ以上は損や」","おっさんが首を振り始めた。"],drop:["「ほな、さいなら」"],win:["「ええ買い物したわ」"]}},
@@ -180,21 +184,21 @@ lines:{bid:["「ま、ここまでは出せるわ」","「相場ってもんが�
 lines:{bid:["「おや、バイト君も目が高いね」","「うちの店なら、もっと高く売れる」"],near:["「……計算が合わなくなってきた」","ライバルが帳簿を睨んでいる。"],drop:["「君に譲ろう。後で後悔するなよ」"],win:["「商売の基本だよ」"]}},
 {id:"student",name:"オカルトサークルの大学生",age:20,role:"大学生",aff:{wa:0.6,west:0.65,mod:1.25},curseLove:0.04,budget:[200000,240000],raise:[0.06,0.15],rampage:true,
 lines:{bid:["「これ、サークルの宝物になります！」","「先輩たちに見せたい……！」"],near:["「バイト代が……」","大学生が財布と相談している。"],drop:["「すみません、無理でした……」"],win:["「やった！ 部室に飾ります！」"]}},
-{id:"director",name:"映画監督",age:58,role:"映画監督",aff:{wa:0.9,west:1.15,mod:1.05},curseLove:-0.13,budget:[240000,380000],raise:[0.08,0.16],
+{id:"director",name:"映画監督",age:58,role:"映画監督",aff:{wa:0.9,west:1.15,mod:1.05},curseLove:-0.06,budget:[240000,380000],raise:[0.08,0.16],
 lines:{bid:["「いい画になる。その一点だ」","「小道具に命を吹き込むんだ」"],near:["「製作費が……ううむ」","監督が唸っている。"],drop:["「カット。ここまでだ」"],win:["「いい画が撮れる」"]}},
 {id:"fortune",name:"占い師",age:41,role:"占い師",aff:{wa:0.8,west:0.8,mod:0.8},curseLove:0.02,budget:[220000,360000],raise:[0.05,0.2],fortune:true,
 lines:{bid:["「星が、この品を求めている」","「今日の私は、止まらない」"],near:["「星の巡りが……曇ってきた」","占い師が水晶を覗き込んでいる。"],drop:["「運命ではなかったようね」"],win:["「星の導き通り」"]}},
 {id:"ojou",name:"資産家令嬢",age:23,role:"資産家令嬢",aff:{wa:0.85,west:1.25,mod:0.7},curseLove:-0.03,budget:[300000,400000],raise:[0.1,0.24],pride:true,
 lines:{bid:["「お金で解決できないものは、ありませんわ」","「その品、私のものに相応しいですわ」"],near:["「……っ、まだですわ」","令嬢の扇子が止まった。"],drop:["「ふん、差し上げますわ」"],win:["「当然ですわね」"]}},
 ];
-const VIP={id:"vip",name:"顔のない海外コレクター",age:"?",role:"VIP客",aff:{wa:1.25,west:1.25,mod:1.25},curseLove:0.08,budget:[900000,900000],raise:[0.12,0.3],
+const VIP={id:"vip",name:"顔のない海外コレクター",age:"?",role:"VIP客",aff:{wa:1.25,west:1.25,mod:1.25},curseLove:0.04,budget:[900000,900000],raise:[0.12,0.3],
 lines:{bid:["（通訳）「いくらでも払う、と」","仮面の向こうで、何かが笑った気がした。"],near:["（通訳）「……上限に近い、と」"],drop:["仮面の客は、静かに首を振った。"],win:["（通訳）「良い取引だった、と」"]}};
 
 const HINAKO_LIE_RATE=0.25;
 const FRAGMENTS=[
-"店長は失踪したのではない。契約の『支払い』として、店そのものに取り込まれたのだ。雛子はそれを知っていて、黙っている。",
-"雛子は元々、この店の最初の店主だった。百年以上前、彼女も血判を押し、そして『人形』として残ることを選んだ。",
-"契約相手が集めているのは金ではない。『欲に負けた人間』の記録だ。100万円は、ただの物差しに過ぎない。",
+"店長の失踪は計画だった。彼はこの店を、誰かに任せて消えるつもりでいたのだ。",
+"雛子は、この店で最初の呪物。誰にも値を付けてもらえず、持ち主が決まらないまま、店そのものになった。",
+"7日間が繰り返されている。ループを起こしているのは、雛子だ。",
 ];
 const NIGHT_EVENTS=[
 {text:"深夜、店の奥で物音がした。誰もいないはずの倉庫からだ。",a:{label:"見に行く",run:s=>{if(Math.random()<0.55){const g=ri(2,6)*10000;s.money+=g;return{t:`倉庫の隅に、店長のものと思われる封筒があった。中に${yen(g)}。`,good:true}}s.sanity-=8;return{t:"暗闇の中で、自分の名前を呼ぶ声がした。振り返っても誰もいない。正気-8。",bad:true}}},
@@ -203,7 +207,7 @@ b:{label:"布団をかぶる",run:s=>{s.sanity=clamp(s.sanity+3,0,100);return{t:
 b:{label:"寝る。明日も早い",run:s=>{s.sanity=clamp(s.sanity+5,0,100);return{t:"「……ふん、いいけど」雛子はそっぽを向いた。よく眠れた。正気+5。"}}}},
 {text:"知らない番号から電話がかかってきた。出ると、自分の声で「売るな」と言われた。",a:{label:"聞き返す",run:s=>{s.sanity-=6;s.attention+=2;return{t:"電話の向こうで、競りの声が聞こえた。明日の客が増えそうな予感がする。正気-6、注目度+2。",bad:true}}},
 b:{label:"すぐ切る",run:s=>{return{t:"切った。着信履歴には、何も残っていなかった。"}}}},
-{text:"店の前に、見知らぬ老人が立っている。「あんたが新しい店主か。気をつけな、七日目は――」",a:{label:"話を聞く",run:s=>{s.sanity-=4;s.finalHint=true;return{t:"老人は言った。「最後の品は、売れば金になる。だが、店はあんたを覚える」正気-4。",bad:true}}},
+{text:"店の前に、見知らぬ老人が立っている。「あんたが新しい店主か。気をつけな、七日目は――」",a:{label:"話を聞く",run:s=>{s.sanity-=4;s.finalHint=true;return{t:"老人は言った。「小箱は売り物じゃない。鍵が開くまで、触るな」正気-4。",bad:true}}},
 b:{label:"追い返す",run:s=>{s.sanity=clamp(s.sanity+2,0,100);return{t:"老人は笑って消えた。……消えた？ 正気+2。"}}}},
 {text:"SNSで店の噂が広がっている。「午前二時だけ開く骨董屋」としてバズりかけている。",a:{label:"煽って拡散する",run:s=>{s.attention+=4;return{t:"注目度が上がった。買い手が高く買ってくれそうだ。注目度+4。",good:true}}},
 b:{label:"静観する",run:s=>{s.sanity=clamp(s.sanity+4,0,100);return{t:"平穏が一番だ。正気+4。"}}}},
@@ -288,14 +292,20 @@ let S=null;
 function newRun(hard){
  S={hard:!!hard,goal:hard?1500000:1000000,money:300000,sanity:100,day:1,attention:0,
     inventory:[],appraiseLeft:2,appraiseBonus:0,contractCosts:[],whisper:null,finalHint:false,
-    pool:shuffle(ITEMS.map(i=>i.id)),soldFinal:null,borrowed:0,log:[]};
+    pool:shuffle(ITEMS.map(i=>i.id)),borrowed:0,bestProfit:null,log:[]};
  records.runs++;saveAll();
 }
 function itemById(id){return id==="final"?FINAL_ITEM:ITEMS.find(i=>i.id===id)}
 function makeInstance(id){
  const base=itemById(id);
- const value=round1k(rnd(base.value[0],base.value[1]));
  const curse=clamp(base.curse+pick([-1,0,0,0,1]),1,5);
+ // value and curse are decoupled: a strong curse does not mean a high price.
+ // Sometimes a strong-curse item is a dud, sometimes a weak-curse item is a find.
+ let vm=1-(curse-base.curse)*0.05;
+ const roll=Math.random();
+ if(curse>=4&&roll<0.22)vm*=0.68;       // 地雷：呪いだけ強い
+ else if(curse<=2&&roll<0.22)vm*=1.28;  // 掘り出し物：呪いが弱くて高い
+ const value=round1k(rnd(base.value[0],base.value[1])*vm);
  return {uid:Math.random().toString(36).slice(2),id,base,value,curse,
    start:clamp(round1k(value*rnd(0.35,0.6)),30000,150000),
    paid:0,heldNights:0,saleMult:1,fluct:1,purified:false,protection:null,appraised:{}};
@@ -303,11 +313,41 @@ function makeInstance(id){
 function cursePips(c){return "◆".repeat(c)+"◇".repeat(5-c)}
 function genreTag(g){return `<span class="genre ${GENRES[g].cls}">${GENRES[g].name}</span>`}
 const ITEM_KANJI={doll2:"雛",katana:"刀",juzu:"珠",mirror:"鏡",kimono:"嫁",bell:"鈴",box:"箱",mask:"面",paint:"画",candle:"燭",contract:"契",clock:"時",goblet:"杯",key:"鍵",dollw:"人",music:"音",phone:"話",sd:"写",camera:"眼",game:"遊",tape:"録",shoes:"靴",radio:"声",umbrella:"雨",final:"封"};
+function nightForecast(it){
+ if(it.purified||it.curse<=0)return "祓い済み。今夜の呪いはない（売値-20%）";
+ const c=it.curse;
+ if(it.base.genre==="wa")return `怨念◆${c}：今夜 正気-${3+c*2}前後／明日の品の囁き`;
+ if(it.base.genre==="west")return `契約◆${c}：今夜 金+約${c*7}千円か鑑定+1／後日、代償（正気-12・金・品のどれか）`;
+ return `拡散◆${c}：今夜 売値+約${c*5}%・注目度+${c}／変な客で正気が減る恐れ`;
+}
+function curseSaleFactor(npc,it){
+ if(it.purified||it.curse<=0)return 1;
+ if(npc.id==="mio")return 1+0.09*(it.curse-2);          // 澪は呪いごと引き取る
+ if(npc.id==="vip")return 1+0.07*(it.curse-2);          // VIPも強い呪いに premium
+ if(npc.id==="director")return 1+0.10*(2-it.curse);     // 監督は弱い呪いが好き
+ return 1-0.07*Math.max(0,it.curse-2)+0.02*Math.max(0,2-it.curse); // 他は強い呪いを値引き
+}
+function curseSaleNote(npc,it){
+ const f=curseSaleFactor(npc,it);
+ if(it.purified)return "祓い済みなので安心";
+ if((npc.id==="mio"||npc.id==="vip")&&it.curse>=4)return "呪いごと引き取る";
+ if(npc.id==="director"&&it.curse<=2)return "画になる（呪いが弱い）";
+ if(f<0.97)return "呪いが強いので値引き";
+ if(f>1.03)return "呪いが弱いので高め";
+ return "";
+}
+function boxHTML(){
+ const opened=clamp(records.fragments,0,3);
+ const locks="🔓".repeat(opened)+"🔒".repeat(3-opened);
+ return `<div class="card"><h3>🗝️ 鍵穴が3つある小箱</h3>
+ <p style="font-size:22px;letter-spacing:6px">${locks} <span class="tag">鍵 ${opened}/3</span></p>
+ <p class="muted">カウンターに置かれたままの小箱。売り物ではない。真実の断片を手に入れるたび、鍵が1つ開くという。</p></div>`;
+}
 function itemCardHTML(it,extra=""){
  const kanji=ITEM_KANJI[it.base.id]||"呪";
  return `<div class="item-card genre-${it.base.genre} curse-${it.curse}" data-kanji="${kanji}"><h3>${it.base.icon} ${it.base.name}</h3>
  <p>${genreTag(it.base.genre)} <span class="tag">呪い（${GENRES[it.base.genre].curseName}）</span> <span class="curse">${cursePips(it.curse)}</span></p>
- <p class="muted">${it.base.desc}</p>${extra}</div>`;
+ <p class="muted">${it.base.desc}</p><p class="tag">今夜の見込み：${nightForecast(it)}</p>${extra}</div>`;
 }
 function setDarken(v){const d=$("darken");if(d)d.style.opacity=clamp(v,0,0.5)}
 let lastPop=null;
@@ -346,6 +386,10 @@ function hud(){
  $("hud-sanity").textContent=S.sanity;
  $("hud-goal").textContent=man(S.goal);
  $("hud-bar").style.width=clamp(S.money/S.goal*100,0,100)+"%";
+ const heldCurse=S.inventory.filter(it=>!it.purified&&it.protection!=="ofuda"&&it.protection!=="hinako")
+   .reduce((a,it)=>a+(it.protection==="salt"?Math.ceil(it.curse/2):it.curse),0);
+ const danger=heldCurse===0?"なし":heldCurse<=4?"低":heldCurse<=8?"中":heldCurse<=12?"高":"極";
+ $("hud-curse").textContent=S.inventory.length?`所持呪い合計 ◆${heldCurse}／今夜の危険度 ${danger}`:"所持品なし／今夜の危険度 なし";
 }
 function logLine(text,cls=""){
  S.log.push({text,cls});
@@ -401,9 +445,9 @@ function titleScreen(){
  S=null;document.body.classList.remove("night");setDarken(0);lastPop=null;hud();
  app.innerHTML=`
  <h1>呪物オークション<span class="stamp">血判</span></h1>
- <div class="sub">午前二時だけ開く骨董屋、七日間の競り</div>
+ <div class="sub">深夜骨董 空札堂（からふだどう）――午前二時だけ開く、七日間の競り</div>
  <div class="card">
-  <p>高時給の深夜バイトに受かったら、骨董屋だった。</p>
+  <p>高時給の深夜バイトに受かったら、骨董屋「空札堂」だった。店の品には、値札が一つもない。</p>
   <p>初日、店長は消えていた。残されていたのは置き手紙と、喋る日本人形・雛子だけ。</p>
   <p>契約書の最後に「拇印」とあったので、深く考えずに押したら、血が滲んだ。</p>
   <p><b>七日間で100万円を用意すること。</b>できなければ、契約相手が何かを持っていく。名前か、影か、記憶か――それは書かれていない。</p>
@@ -415,6 +459,7 @@ function titleScreen(){
   <button class="btn" id="btn-codex">図鑑</button>
   <button class="btn" id="btn-settings">設定</button>
  </div>
+ ${boxHTML()}
  <p class="muted" style="text-align:center">記録：${records.runs}ラン／クリア${records.clears}回／最高 ${yen(records.best)}／断片 ${records.fragments}/3</p>
  <div class="ver">${VERSION}</div>`;
  $("btn-start").onclick=()=>{initAudio();se("gavel");newRun(false);introScreen()};
@@ -428,19 +473,21 @@ function showHow(){
  <p><b>1〜6日目</b>：毎日3点が出品される。鑑定は1日2回まで（価値の目安／呪いの強さ／誰が欲しがるか、のどれか1つ）。</p>
  <p><b>競り</b>：NPC3人とターン制。値上げは+5%／+15%／+40%、降りたら戻れない。NPCには見えない上限があり、近づくとセリフにサインが出る。</p>
  <p><b>ブラフ</b>：欲しくない品を釣り上げて相手に高値で買わせると、その日の相手の予算が削れ、後の本命が安くなる。読み違えると自分が抱える。</p>
- <p><b>夜</b>：抱えた品の呪いが発動する。和風=怨念（正気↓、囁きで情報）、西洋=契約（金↑、後で代償）、現代=拡散（売値↑、注目↑）。対策は塩・お札・澪の祓い・雛子に預ける。</p>
+ <p><b>夜</b>：抱えた品の呪いが発動する。和風=怨念（正気が大きく↓、囁きで情報）、西洋=契約（金↑、後で重い代償）、現代=拡散（売値↑、注目↑、変な客）。呪いが強いほど夜は重い。品カードの「今夜の見込み」を見て、対策（塩・お札・澪の祓い・雛子に預ける）を選ぼう。</p>
+ <p><b>呪いと値段</b>：呪いが強い品が高く売れるとは限らない。ほとんどの買い手は強い呪いを値引きする。高く買うのは澪とVIP客だけ。監督は逆に呪いの弱い品を好む。</p>
  <p><b>売却</b>：翌日、買い手3人の提示から選ぶ。もう1晩抱えると価格が上下する。</p>
- <p><b>7日目</b>：最終VIP競売。今度は売る側。頃合いを見て売るか、粘るか。</p>
+ <p><b>7日目</b>：最終VIP競売。今度は売る側。頃合いを見て売るか、粘るか。カウンターの小箱は売り物ではない。鍵穴が3つあり、真実の断片ごとに鍵が1つ開く。</p>
  <p>所持金が${"100万円"}（借金モードは150万円）以上でクリア。正気0で終わり。金が尽きたら雛子から正気と引き換えに借りられる。</p>
  <button class="btn" onclick="closeSheet()">閉じる</button>`);
 }
 function introScreen(){
  hud();
  app.innerHTML=`<div class="card"><h2>1日目・午前二時</h2>
- <p>店の奥で、日本人形がこちらを見ていた。</p>
+ <p>空札堂。値札のない品が並ぶ店の奥で、日本人形がこちらを見ていた。カウンターには、鍵穴が3つある小箱が置かれている。</p>
  ${hinako("あんたが新しいバイト？ ふーん、血判まで押して。……ま、七日間よろしく。死なない程度にね")}
  <p>初期資金は<b>30万円</b>。目標は<b>${man(S.goal)}</b>。仕入れも返済も同じ財布だ。</p>
  <p class="muted">今日の客が、もう来ている。</p></div>
+ ${boxHTML()}
  <button class="btn primary" id="btn-go">競売を始める</button>`;
  $("btn-go").onclick=()=>{se("click");startDay()};
 }
@@ -467,7 +514,7 @@ function affinity(npc,it){
  return a;
 }
 function npcLimit(npc,it){
- let lim=it.value*affinity(npc,it)*0.80*rnd(0.92,1.08); // auction = wholesale, sale = retail
+ let lim=it.value*affinity(npc,it)*AUCTION_WHOLESALE*rnd(0.92,1.08); // auction = wholesale, sale = retail
  if(npc.marketCap)lim=Math.min(lim,it.value*0.88);
  return Math.min(lim,npc.budget-npc.spent);
 }
@@ -497,11 +544,12 @@ function startDay(){
 function buyerOffers(it){
  const buyers=shuffle(NPCS).slice(0,3);
  return buyers.map(n=>{
-  let f=affinity(n,it)*1.05*rnd(0.88,1.05);
+  let f=affinity(n,it)*SALE_RETAIL*rnd(0.88,1.05);
+  f*=curseSaleFactor(n,it);
   if(it.purified)f*=0.8;
   f*=it.saleMult*it.fluct;
   if(it.base.genre==="mod")f*=1+S.attention*0.015;
-  return {npc:n,price:Math.max(10000,round1k(it.value*f))};
+  return {npc:n,price:Math.max(10000,round1k(it.value*f)),note:curseSaleNote(n,it)};
  }).sort((a,b)=>b.price-a.price);
 }
 function salePhase(idx){
@@ -514,13 +562,14 @@ function salePhase(idx){
   ${hinako(it.curse>=4?"それ、早く手放した方がいいよ。本気で言ってる":pick(["売るなら今のうち。抱えるなら夜が来るよ","買い手の顔、よく見な","欲張ると、呪われるよ？ ま、もう呪われてるけど"]),it.curse>=4)}
   </div>
   <div class="card"><h3>買い手の提示</h3>
-  ${offers.map((o,i)=>`<div class="offer"><span>${o.npc.name}<br><span class="tag">${o.npc.role}</span></span><b>${yen(o.price)}</b><button class="btn small" style="width:auto" data-offer="${i}">売る</button></div>`).join("")}
+  ${offers.map((o,i)=>`<div class="offer"><span>${o.npc.name}<br><span class="tag">${o.npc.role}${o.note?"／"+o.note:""}</span></span><b>${yen(o.price)}</b><button class="btn small" style="width:auto" data-offer="${i}">売る</button></div>`).join("")}
   <hr>
   <button class="btn" id="btn-hold">もう1晩抱える（価格が上下する）</button>
   ${logHTML()}</div>`;
  document.querySelectorAll("[data-offer]").forEach(b=>b.onclick=()=>{
   const o=offers[+b.dataset.offer];
   S.money+=o.price;se("coin");codexMark(it.id,"sold");
+  if(!S.bestProfit||o.price-it.paid>S.bestProfit.profit)S.bestProfit={name:it.base.name,profit:o.price-it.paid};
   logLine(`${it.base.name}を${o.npc.name}に${yen(o.price)}で売った。（仕入 ${yen(it.paid)}）`,"good");
   S.inventory.splice(idx,1);hud();salePhase(idx);
  });
@@ -770,8 +819,8 @@ function nightPhase(){
  // delayed contract costs due tonight
  S.contractCosts=S.contractCosts.filter(c=>{
   if(c.dueDay<=S.day){
-   if(c.type==="sanity"){S.sanity-=8;lines.push({t:"西洋の契約の代償が来た。夢の中で、何かに名前を呼ばれ続けた。正気-8。",cls:"bad"})}
-   if(c.type==="money"){const loss=Math.min(S.money,30000);S.money-=loss;lines.push({t:`契約の代償として、財布から${yen(loss)}が消えていた。`,cls:"bad"})}
+   if(c.type==="sanity"){S.sanity-=12;lines.push({t:"西洋の契約の代償が来た。夢の中で、何かに名前を呼ばれ続けた。正気-12。",cls:"bad"})}
+   if(c.type==="money"){const loss=Math.min(S.money,50000);S.money-=loss;lines.push({t:`契約の代償として、財布から${yen(loss)}が消えていた。`,cls:"bad"})}
    if(c.type==="item"&&S.inventory.length){const gone=S.inventory.splice(Math.floor(Math.random()*S.inventory.length),1)[0];lines.push({t:`朝、${gone.base.name}が消えていた。契約の代償だ。`,cls:"bad"})}
    return false;
   }
@@ -785,18 +834,18 @@ function nightPhase(){
   if(it.protection==="salt")power=Math.ceil(power/2);
   if(power<=0){lines.push({t:`${it.base.icon} ${it.base.name}は、今夜は静かだった。`,cls:"sys"});return}
   if(it.base.genre==="wa"){
-   const loss=2+power;S.sanity-=loss;
+   const loss=3+power*2;S.sanity-=loss;
    const tomorrow=S.pool.length?itemById(S.pool[S.pool.length-1]):null;
    if(tomorrow)S.whisper=`明日の出品に${GENRES[tomorrow.genre].name}の品がある。「${tomorrow.name}」……という声がした。`;
    lines.push({t:`${it.base.icon} ${it.base.name}の怨念が囁く。明日の品の噂が漏れてきた。正気-${loss}。`,cls:"bad"});
   }else if(it.base.genre==="west"){
-   if(Math.random()<0.6){const g=power*ri(4,8)*1000;S.money+=g;lines.push({t:`${it.base.icon} ${it.base.name}との契約が金を呼んだ。${yen(g)}が手に入った。代償は、後日。`,cls:"good"})}
+   if(Math.random()<0.6){const g=power*ri(5,10)*1000;S.money+=g;lines.push({t:`${it.base.icon} ${it.base.name}との契約が金を呼んだ。${yen(g)}が手に入った。代償は、後日。`,cls:"good"})}
    else{S.appraiseBonus+=1;lines.push({t:`${it.base.icon} ${it.base.name}の契約で目が冴えた。明日の鑑定+1回。代償は、後日。`,cls:"good"})}
    S.contractCosts.push({dueDay:S.day+ri(1,2),type:pick(["sanity","money","item"])});
   }else{
-   S.attention+=power;it.saleMult=Math.min(1.6,it.saleMult+0.07*power);
+   S.attention+=power;it.saleMult=Math.min(1.5,it.saleMult+0.05*power);
    let extra="";
-   if(Math.random()<0.3){S.sanity-=3;extra="変な客が店の前をうろついていた。正気-3。"}
+   if(Math.random()<0.45){const l=2+power;S.sanity-=l;extra=`変な客が店の前をうろついていた。正気-${l}。`}
    lines.push({t:`${it.base.icon} ${it.base.name}がSNSで話題になっている。売値が上がりそうだ。注目度+${power}。${extra}`,cls:"npc"});
   }
  });
@@ -839,6 +888,7 @@ function finalDay(){
  <p>仮面をつけた客が、奥の席に座っている。顔のない海外コレクター――VIP客だ。</p>
  <p>今夜は抱えた品を売る競り。客同士が値段を吊り上げ合う。頃合いを見て売るか、粘るかはあなた次第。粘りすぎると、客は冷める。</p>
  <p>現在の所持金 <b>${yen(S.money)}</b>／目標 ${man(S.goal)}</p>
+ ${boxHTML()}
  ${hinako("最後の夜だよ。……ねえ、バイト。あんた、ここまでよくやったと思う。……一回だけ言ってあげる")}
  </div>
  <button class="btn primary" id="btn-final">${F.queue.length?"競売を始める":"最終の品へ"}</button>
@@ -849,7 +899,8 @@ function finalSellNext(){
  if(F.index>=F.queue.length){finalLot();return}
  const it=F.queue[F.index];
  const bidders=F.guests.map(n=>{
-  let lim=it.value*affinity(n,it)*rnd(0.95,1.15);
+  let lim=it.value*affinity(n,it)*FINAL_FACTOR*rnd(0.95,1.15);
+  lim*=curseSaleFactor(n,it);
   if(it.purified)lim*=0.8;
   lim*=it.saleMult;
   if(it.base.genre==="mod")lim*=1+S.attention*0.015;
@@ -907,73 +958,94 @@ async function finalRound(first){
 function finalAccept(){
  const c=F.current,it=c.it;
  S.money+=c.price;se("gavel");codexMark(it.id,"sold");
+ if(!S.bestProfit||c.price-it.paid>S.bestProfit.profit)S.bestProfit={name:it.base.name,profit:c.price-it.paid};
  logLine(`「${it.base.name}」を${c.leader.name}に${yen(c.price)}で売った。`,"good");
  S.inventory=S.inventory.filter(x=>x!==it);
  F.index++;hud();finalSellNext();
 }
 function finalLot(){
  setDarken(0.3);lastPop=null;
- const it=makeInstance("final");codexMark("final","seen");
- app.innerHTML=`<div class="card"><h2>最終の品</h2>
- ${itemCardHTML(it)}
- <p>仮面のVIP客が、身を乗り出した。通訳が言う。「その箱に、<b>${yen(200000)}</b>払う、と」</p>
- ${S.finalHint?`<p class="muted">老人の言葉が蘇る。「最後の品は、売れば金になる。だが、店はあんたを覚える」</p>`:""}
- ${hinako("……それは、店長の。売るかどうかは、あんたが決めて。私は……何も言わない",true)}
+ codexMark("final","seen");
+ app.innerHTML=`<div class="card"><h2>最終競売、終了</h2>
+ <p>最後の客が帰り、店に静けさが戻った。カウンターの小箱だけが、売り物ではない顔でそこにある。</p>
+ ${boxHTML()}
+ ${S.finalHint?`<p class="muted">老人の言葉が蘇る。「小箱は売り物じゃない。鍵が開くまで、触るな」</p>`:""}
+ ${hinako("……それは、まだ開かない。売るものでも、ない",true)}
  <p>現在の所持金 <b>${yen(S.money)}</b>／目標 ${man(S.goal)}</p>
  </div>
- <button class="btn danger" id="btn-sellfinal">小箱を20万円で売る</button>
- <button class="btn primary" id="btn-keepfinal">売らない</button>
+ <button class="btn primary" id="btn-dawn">七日目の夜明けを待つ</button>
  <div class="card">${logHTML()}</div>`;
- $("btn-sellfinal").onclick=()=>{
-  S.money+=200000;S.soldFinal=true;S.sanity-=15;se("curse");codexMark("final","sold");
-  logLine("小箱を売った。仮面の向こうで、何かが満足そうに笑った。正気-15。","bad");
-  hud();ending(S.money>=S.goal&&S.sanity>0,S.sanity<=0?"sanity":"money");
- };
- $("btn-keepfinal").onclick=()=>{
-  S.soldFinal=false;se("click");
-  logLine("小箱を売らなかった。雛子が、ほんの少しだけ笑った気がした。","hinako");
-  ending(S.money>=S.goal,"money");
- };
+ $("btn-dawn").onclick=()=>{se("click");ending(S.money>=S.goal,"money")};
 }
 
 /* ---------- ending ---------- */
 function ending(clear,reason){
- document.body.classList.remove("night");setDarken(0);lastPop=null;
- hud();
+ // records update now; presentation is blackout -> verdict -> text -> recap
+ const fragBefore=records.fragments;
  records.best=Math.max(records.best,S.money);
- let title="",body="",rank="";
+ let rank="";
  if(clear){
   records.clears++;
   if(records.fragments<3)records.fragments++;
   records.hardUnlocked=true;
   const over=S.money-S.goal;
   rank=over>=400000?"S":over>=200000?"A":over>=50000?"B":"C";
+ }
+ const fragGained=records.fragments>fragBefore;
+ saveAll();
+ // 1) blackout break
+ document.body.classList.add("night");setDarken(0.45);lastPop=null;hud();
+ const when=S.day>=7?"七日目、午前二時":"午前二時";
+ app.innerHTML=`<div class="card" style="text-align:center;padding:44px 14px">
+ <h2 style="letter-spacing:.3em">${when}</h2>
+ <p class="muted">蝋燭の光が、消えた。</p>
+ ${hinako(clear?"……終わったね、バイト":reason==="sanity"?"ねえ。……ねえってば":"……終わりだよ、バイト",!clear)}
+ </div>
+ <button class="btn primary" id="btn-verdict">契約の結果を見る</button>`;
+ $("btn-verdict").onclick=()=>{se("gavel");showVerdict(clear,reason,rank,fragGained)};
+}
+function showVerdict(clear,reason,rank,fragGained){
+ document.body.classList.remove("night");setDarken(0);hud();
+ let title,verdict,line,body;
+ if(clear){
   title="契約、完了";
+  verdict=`所持金 <b>${yen(S.money)}</b>／目標 ${man(S.goal)} ―― 目標達成。ランク <b>${rank}</b>`;
+  line=rank==="S"?"は？ その金額、どうやったの。……私より商売うまいじゃん":rank==="A"?"ふーん、やるじゃん。認めてあげる":"ギリギリだったね。心臓に悪いバイトだったでしょ";
   body=`<p>午前二時、契約書がひとりでに燃え上がり、灰になった。</p>
-  <p>所持金 <b>${yen(S.money)}</b>（目標 ${man(S.goal)}）ランク <b>${rank}</b></p>
-  ${S.soldFinal?`<p>小箱は、もうない。店は静かだ。……静かすぎる。雛子の声も、もう聞こえない気がする。</p>`
-               :`<p>小箱は金庫に戻した。雛子が言った。「……ま、悪くないバイトだったよ。また来な」</p>`}
-  ${hinako(rank==="S"?"は？ その金額、どうやったの。……私より商売うまいじゃん":rank==="A"?"ふーん、やるじゃん。認めてあげる":"ギリギリだったね。心臓に悪いバイトだったでしょ")}
-  <p class="muted">真実の断片が1つ開いた（${records.fragments}/3）。借金150万円モード解放。</p>`;
+  <p>小箱はカウンターに残ったまま。雛子が言った。「……ま、悪くないバイトだったよ。また来な」</p>`;
  }else if(reason==="sanity"){
   title="契約の代償";
-  body=`<p>正気が尽きた。午前二時、店の奥から誰かが歩いてくる音がした。</p>
-  <p>翌朝、店には新しい日本人形が一体、増えていたという。</p>
-  ${hinako("……だから言ったのに。ねえ、聞こえてる？",true)}
-  <p>所持金 ${yen(S.money)}／目標 ${man(S.goal)}</p>`;
+  verdict=`正気が尽きた。所持金 ${yen(S.money)}／目標 ${man(S.goal)} ―― 契約は果たされなかった`;
+  line="……だから言ったのに。ねえ、聞こえてる？";
+  body=`<p>午前二時、店の奥から誰かが歩いてくる音がした。</p>
+  <p>翌朝、空札堂には新しい日本人形が一体、増えていたという。</p>`;
  }else{
   const short=S.goal-S.money;
-  title="七日目の朝";
-  body=`<p>七日間が終わった。所持金は <b>${yen(S.money)}</b>。目標まであと <b>${yen(short)}</b> 足りない。</p>
-  ${short<=50000?`<p>あと少しだった。契約書の文字が、ゆっくりと滲んでいく。何を持っていかれるのかは、まだ分からない。</p>`
-    :short<=200000?`<p>契約相手は、まだ姿を見せない。ただ、影が昨日より少し薄い気がする。</p>`
-    :`<p>店の灯りが消えた。自分の名前を、思い出せない瞬間がある。</p>`}
-  ${hinako("……次は、もっと上手くやりな。私が教えてあげるから")}
-  `;
+  title="契約、未達";
+  verdict=`所持金 <b>${yen(S.money)}</b>／目標 ${man(S.goal)} ―― あと <b>${yen(short)}</b> 足りなかった`;
+  line="……次は、もっと上手くやりな。私が教えてあげるから";
+  body=`<p>七日間が終わった。${short<=50000?"あと少しだった。契約書の文字が、ゆっくりと滲んでいく。何を持っていかれるのかは、まだ分からない。":
+    short<=200000?"契約相手は、まだ姿を見せない。ただ、影が昨日より少し薄い気がする。":
+    "店の灯りが消えた。自分の名前を、思い出せない瞬間がある。"}</p>`;
  }
- saveAll();
- app.innerHTML=`<div class="card"><h2>${title}</h2>${body}
- <p class="muted">借入総額 ${yen(S.borrowed)}／正気 ${Math.max(0,S.sanity)}／注目度 ${S.attention}</p></div>
+ const lockHTML=fragGained?`<div class="card"><h3>🗝️ 小箱の鍵が1つ開いた</h3>
+  <p style="font-size:24px;letter-spacing:6px">${"🔓".repeat(records.fragments)}${"🔒".repeat(3-records.fragments)} <span class="tag">鍵 ${records.fragments}/3</span></p>
+  <p>真実の断片：${FRAGMENTS[records.fragments-1]}</p>
+  ${records.fragments>=3?`<p class="muted">鍵が、全部開いた。中身は……次の周回で分かる。</p>`:""}
+  ${clear&&records.clears===1?`<p class="muted">借金150万円モードが開いた。</p>`:""}</div>`:"";
+ const invite=records.fragments>0||records.clears>0
+  ?"……また明日、午前二時に。……前にも言ったけど、あんたは覚えてないか"
+  :"……また明日、午前二時に";
+ app.innerHTML=`<div class="card"><h2>${title}</h2>
+ <p>${verdict}</p>
+ ${hinako(line,!clear)}
+ ${body}
+ <hr>
+ <p class="muted">振り返り：借入総額 ${yen(S.borrowed)}／正気 ${Math.max(0,S.sanity)}／注目度 ${S.attention}${S.bestProfit?`／最高利益 ${S.bestProfit.name} +${yen(S.bestProfit.profit)}`:""}</p>
+ </div>
+ ${lockHTML}
+ ${boxHTML()}
+ ${hinako(invite)}
  <button class="btn primary" id="btn-again">もう一度バイトする</button>
  <div class="row"><button class="btn" id="btn-codex3">図鑑</button><button class="btn" id="btn-title">タイトルへ</button></div>
  <div class="ver">${VERSION}</div>`;
