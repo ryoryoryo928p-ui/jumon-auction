@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>呪物オークション</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#14100d;--panel:#211a14;--panel2:#2b2118;--line:#4a3826;--gold:#c9a45c;--gold2:#e8cf94;--text:#ece2d0;--muted:#b3a58c;--red:#c0554a;--green:#7fae6e;--purple:#9a7fc0}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:"Hiragino Mincho ProN","Yu Mincho",serif}
+body{max-width:560px;margin:0 auto;padding:10px 12px 40px}
+button{font-family:inherit;cursor:pointer}
+h1{font-size:30px;letter-spacing:.18em;text-align:center;color:var(--gold2);margin:26px 0 4px}
+.sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:18px}
+.ver{text-align:center;color:var(--muted);font-size:12px;margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0}
+.card h2{margin:0 0 8px;font-size:18px;color:var(--gold2)}
+.card h3{margin:0 0 6px;font-size:16px;color:var(--gold2)}
+p{line-height:1.65;margin:6px 0;font-size:15px}
+.muted{color:var(--muted);font-size:13px}
+.btn{display:block;width:100%;padding:13px;margin:8px 0;background:var(--panel2);border:1px solid var(--gold);color:var(--gold2);border-radius:8px;font-size:16px}
+.btn:active{background:#3a2c1c}
+.btn:disabled{opacity:.38;cursor:default}
+.btn.primary{background:#4a3517;font-weight:bold}
+.btn.danger{border-color:var(--red);color:#e8a49c}
+.btn.small{padding:8px;font-size:14px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+#hud{position:sticky;top:0;z-index:20;background:#1a140f;border-bottom:1px solid var(--line);padding:8px 2px;font-size:14px}
+#hud.stats{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#hud b{color:var(--gold2)}
+.bar{height:8px;background:#332619;border-radius:4px;margin-top:6px;overflow:hidden}
+.bar>div{height:100%;background:linear-gradient(90deg,#8a6a34,var(--gold));width:0%}
+.genre{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;border:1px solid}
+.g-wa{color:#e0a3a3;border-color:#8a4a4a}.g-west{color:#a3c0e0;border-color:#4a628a}.g-mod{color:#a3e0b8;border-color:#4a8a5e}
+.curse{color:var(--purple);letter-spacing:2px}
+.price{font-size:22px;color:var(--gold2);font-weight:bold}
+#log{background:#100c09;border:1px solid var(--line);border-radius:8px;padding:10px;height:190px;overflow-y:auto;font-size:14px;line-height:1.7}
+#log.sys{color:var(--muted)}#log.hinako{color:#e8b7d4}#log.bad{color:#e08a80}#log.good{color:#a8d89a}#log.npc{color:#cdbf9f}
+.npcrow{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed #3a2c1c;font-size:14px}
+.npcrow.out{opacity:.4;text-decoration:line-through}
+.npcrow.lead{color:var(--gold2);font-weight:bold}
+.hinako-box{border-left:3px solid #b76a9a;background:#241a20;padding:9px 12px;border-radius:0 8px 8px 0;margin:10px 0;font-size:15px;line-height:1.6}
+.hinako-box.serious{border-left-color:var(--red);background:#261512}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:100;display:none;align-items:flex-start;justify-content:center;overflow-y:auto;padding:24px 14px}
+.overlay.open{display:flex}
+.sheet{background:var(--panel);border:1px solid var(--gold);border-radius:12px;padding:18px;max-width:520px;width:100%}
+.sheet h2{color:var(--gold2);margin-top:0}
+.codexgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.codexitem{border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13px}
+.codexitem.locked{opacity:.45}
+input[type=range]{width:100%}
+label{font-size:14px;color:var(--muted)}
+.offer{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tag{font-size:11px;color:var(--muted)}
+hr{border:none;border-top:1px dashed var(--line);margin:12px 0}
+</style>
+</head>
+<body>
+<div id="hud" style="display:none">
+<div class="stats">
+<span id="hud-day"></span>
+<span>所持金 <b id="hud-money"></b></span>
+<span>正気 <b id="hud-sanity"></b></span>
+<span>目標 <b id="hud-goal"></b></span>
+</div>
+<div class="bar"><div id="hud-bar"></div></div>
+<div class="row" style="margin-top:6px">
+<button class="btn small" id="btn-inventory">所持品</button>
+<button class="btn small" id="btn-codex2">図鑑</button>
+<button class="btn small" id="btn-settings2">設定</button>
+</div>
+</div>
+<div id="app"></div>
+
+<div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
+
+<script>
+"use strict";
+const VERSION="v0.1";
+const $=id=>document.getElementById(id);
+const app=$("app");
+const yen=n=>"¥"+Math.round(n).toLocaleString("ja-JP");
+const man=n=>(Math.round(n/1000)/10)+"万円";
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const ri=(a,b)=>Math.floor(rnd(a,b+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const round1k=n=>Math.max(1000,Math.round(n/1000)*1000);
+
+/* ---------- data ---------- */
+const GENRES={wa:{name:"和風",cls:"g-wa",curseName:"怨念"},west:{name:"西洋骨董",cls:"g-west",curseName:"契約"},mod:{name:"現代・都市伝説",cls:"g-mod",curseName:"拡散"}};
+// value: [min,max] true value range; curse base 1-5
+const ITEMS=[
+// 和風 8
+{id:"doll2",name:"髪の伸びる日本人形",genre:"wa",icon:"🎎",value:[90000,220000],curse:4,desc:"毎年、髪を切ってもらいに来るという。切った髪はどこへ行くのか誰も知らない。",husband:true},
+{id:"katana",name:"曰く付きの脇差",genre:"wa",icon:"🗡️",value:[120000,300000],curse:4,desc:"持ち主が三代続けて同じ夢を見たという。夢の内容は記録に残っていない。",husband:true},
+{id:"juzu",name:"千手観音の数珠",genre:"wa",icon:"📿",value:[50000,130000],curse:2,desc:"珠の数が数えるたびに違う。多い日は、誰かが一緒に数えている。",purify:true},
+{id:"mirror",name:"覗き込む手鏡",genre:"wa",icon:"🪞",value:[60000,160000],curse:3,desc:"裏面に家紋。鏡面には、たまに自分の後ろに立つ誰かが映る。",husband:true},
+{id:"kimono",name:"花嫁の打掛",genre:"wa",icon:"👘",value:[80000,200000],curse:3,desc:"一度も着られなかった打掛。袖を通すと、知らない祝い歌が聞こえるという。"},
+{id:"bell",name:"鳴らない風鈴",genre:"wa",icon:"🎐",value:[50000,110000],curse:2,desc:"風が吹いても鳴らない。鳴るのは、誰もいないはずの部屋でだけ。"},
+{id:"box",name:"開かずの文箱",genre:"wa",icon:"📦",value:[70000,190000],curse:3,desc:"中から時々、紙をめくる音がする。鍵はとっくに失われている。"},
+{id:"mask",name:"能面「般若」",genre:"wa",icon:"🎭",value:[100000,260000],curse:5,desc:"角度によって表情が変わる、というより、見ている間に変わる。"},
+// 西洋 8
+{id:"paint",name:"呪いの肖像画",genre:"west",icon:"🖼️",value:[110000,300000],curse:4,desc:"描かれた男の目が、飾る部屋のドアを常に見ているという。"},
+{id:"candle",name:"銀の燭台",genre:"west",icon:"🕯️",value:[60000,150000],curse:2,desc:"火を灯すと、炎が風もないのに何かへ向かって傾く。"},
+{id:"contract",name:"悪魔との契約書（写し）",genre:"west",icon:"📜",value:[130000,300000],curse:5,desc:"写しのはずなのに、署名欄だけが新しい。血の色をしている。"},
+{id:"clock",name:"止まった懐中時計",genre:"west",icon:"🕰️",value:[70000,170000],curse:3,desc:"持ち主の最期の時刻で止まっている。だが針は時々、進む。"},
+{id:"goblet",name:"血の聖杯",genre:"west",icon:"🍷",value:[90000,230000],curse:4,desc:"水を注ぐと、うっすら赤く色づく。味は、鉄の味がするという。"},
+{id:"key",name:"開かない扉の鍵",genre:"west",icon:"🗝️",value:[50000,120000],curse:2,desc:"合う扉は存在しないはずなのに、夜中、鍵穴を探す音がする。"},
+{id:"dollw",name:"アンティーク・ドール",genre:"west",icon:"🧸",value:[80000,210000],curse:3,desc:"陶器の目が、瞬きをしたのを見たという証言が複数ある。"},
+{id:"music",name:"オルゴール「子守唄」",genre:"west",icon:"🎵",value:[60000,160000],curse:3,desc:"ゼンマイを巻いていないのに、午前二時に鳴ることがある。"},
+// 現代 8
+{id:"phone",name:"事故物件のスマホ",genre:"mod",icon:"📱",value:[60000,170000],curse:3,desc:"電源が入らないはずなのに、着信履歴だけが増えていく。"},
+{id:"sd",name:"心霊写真のSDカード",genre:"mod",icon:"💾",value:[50000,140000],curse:2,desc:"消しても消しても、同じ一枚が復活する。写っている顔が少しずつ近づいている。"},
+{id:"camera",name:"配信で使われたカメラ",genre:"mod",icon:"📷",value:[90000,240000],curse:4,desc:"有名心霊配信者が失踪直前まで使っていた。レンズの向こう側が、時々こちらを見ている。"},
+{id:"game",name:"セーブデータの消えないゲーム機",genre:"mod",icon:"🎮",value:[50000,130000],curse:2,desc:"初期化しても、知らない名前のセーブデータが一つ残る。プレイ時間は増え続けている。"},
+{id:"tape",name:"再生できないビデオテープ",genre:"mod",icon:"📼",value:[70000,190000],curse:4,desc:"ラベルには日付だけ。その日付は、まだ来ていない。"},
+{id:"shoes",name:"玄関に揃えられる靴",genre:"mod",icon:"👟",value:[50000,110000],curse:2,desc:"片付けても、朝には玄関に揃っている。サイズは持ち主のものではない。"},
+{id:"radio",name:"深夜だけ受信するラジオ",genre:"mod",icon:"📻",value:[60000,150000],curse:3,desc:"午前二時、存在しない局から、明日のニュースが流れることがある。"},
+{id:"umbrella",name:"濡れたままの傘",genre:"mod",icon:"☂️",value:[50000,120000],curse:3,desc:"晴れた日でも濡れている。差すと、雨音だけが聞こえるという。"},
+];
+const FINAL_ITEM={id:"final",name:"店長の私物――封印された小箱",genre:"wa",icon:"🎁",value:[280000,280000],curse:5,desc:"店長が失踪した夜、店の金庫に残されていた。雛子はこの箱について、何も言おうとしない。"};
+
+// affinity: genre multipliers; curseLove: added per curse point (negative = prefers weak)
+const NPCS=[
+{id:"shizue",name:"槙野静江",age:78,role:"和風コレクターの老婆",aff:{wa:1.3,west:0.65,mod:0.5},curseLove:0.02,budget:[240000,380000],raise:[0.04,0.09],
+lines:{bid:["「……もう少しだけ、付き合いますよ」","「主人が、こういうのが好きでね」"],near:["「あら……予算が、ねえ」","老婆の手が、少し震えている。"],drop:["「……ご縁がなかったようです」"],win:["「主人も喜ぶでしょう」"]}},
+{id:"soma",name:"鷹司蒼真",age:29,role:"IT社長・西洋骨董好き",aff:{wa:0.7,west:1.3,mod:0.8},curseLove:0,budget:[300000,400000],raise:[0.1,0.22],hatesLosing:true,
+lines:{bid:["「その程度か。話にならんな」","「金で負ける趣味はない」"],near:["「……ちっ」蒼真の笑みが消えた。","「いや、まだだ。まだ降りん」"],drop:["「……興味が失せただけだ」"],win:["「当然の結果だ」"]}},
+{id:"misaki",name:"廃墟のミサキ",age:24,role:"心霊配信者",aff:{wa:0.65,west:0.7,mod:1.35},curseLove:0.03,budget:[200000,400000],raise:[0.08,0.18],volatile:true,
+lines:{bid:["「これ、配信でバズるやつじゃん！」","「視聴者も見てるよ〜？」"],near:["「うっ……経費、経費……」","ミサキがスマホで残高を確認している。"],drop:["「あー、無理無理。撤退！」"],win:["「今夜の配信、神回確定！」"]}},
+{id:"mio",name:"霧島澪",age:35,role:"祓い屋",aff:{wa:0.95,west:0.95,mod:0.95},curseLove:0.16,budget:[200000,260000],raise:[0.06,0.12],
+lines:{bid:["「その呪い、私が引き取る」","「放っておけば、誰かが死ぬ」"],near:["「……資金が、底をつく」","澪が静かに息を吐いた。"],drop:["「……仕方ない。せめて、祓いは任せて」"],win:["「よかった。これで誰も傷つかない」"]}},
+{id:"reseller",name:"転売屋のおっさん",age:52,role:"転売屋",aff:{wa:0.85,west:0.85,mod:0.85},curseLove:-0.02,budget:[220000,340000],raise:[0.05,0.1],marketCap:true,
+lines:{bid:["「ま、ここまでは出せるわ」","「相場ってもんがあるやろ」"],near:["「あかん、これ以上は損や」","おっさんが首を振り始めた。"],drop:["「ほな、さいなら」"],win:["「ええ買い物したわ」"]}},
+{id:"rival",name:"ライバル骨董商",age:45,role:"同業の店主",aff:{wa:0.98,west:0.98,mod:0.98},curseLove:0,budget:[260000,400000],raise:[0.07,0.14],mimic:true,
+lines:{bid:["「おや、バイト君も目が高いね」","「うちの店なら、もっと高く売れる」"],near:["「……計算が合わなくなってきた」","ライバルが帳簿を睨んでいる。"],drop:["「君に譲ろう。後で後悔するなよ」"],win:["「商売の基本だよ」"]}},
+{id:"student",name:"オカルトサークルの大学生",age:20,role:"大学生",aff:{wa:0.6,west:0.65,mod:1.25},curseLove:0.04,budget:[200000,240000],raise:[0.06,0.15],rampage:true,
+lines:{bid:["「これ、サークルの宝物になります！」","「先輩たちに見せたい……！」"],near:["「バイト代が……」","大学生が財布と相談している。"],drop:["「すみません、無理でした……」"],win:["「やった！ 部室に飾ります！」"]}},
+{id:"director",name:"映画監督",age:58,role:"映画監督",aff:{wa:0.9,west:1.15,mod:1.05},curseLove:-0.13,budget:[240000,380000],raise:[0.08,0.16],
+lines:{bid:["「いい画になる。その一点だ」","「小道具に命を吹き込むんだ」"],near:["「製作費が……ううむ」","監督が唸っている。"],drop:["「カット。ここまでだ」"],win:["「いい画が撮れる」"]}},
+{id:"fortune",name:"占い師",age:41,role:"占い師",aff:{wa:0.8,west:0.8,mod:0.8},curseLove:0.02,budget:[220000,360000],raise:[0.05,0.2],fortune:true,
+lines:{bid:["「星が、この品を求めている」","「今日の私は、止まらない」"],near:["「星の巡りが……曇ってきた」","占い師が水晶を覗き込んでいる。"],drop:["「運命ではなかったようね」"],win:["「星の導き通り」"]}},
+{id:"ojou",name:"資産家令嬢",age:23,role:"資産家令嬢",aff:{wa:0.85,west:1.25,mod:0.7},curseLove:-0.03,budget:[300000,400000],raise:[0.1,0.24],pride:true,
+lines:{bid:["「お金で解決できないものは、ありませんわ」","「その品、私のものに相応しいですわ」"],near:["「……っ、まだですわ」","令嬢の扇子が止まった。"],drop:["「ふん、差し上げますわ」"],win:["「当然ですわね」"]}},
+];
+const VIP={id:"vip",name:"顔のない海外コレクター",age:"?",role:"VIP客",aff:{wa:1.25,west:1.25,mod:1.25},curseLove:0.08,budget:[900000,900000],raise:[0.12,0.3],
+lines:{bid:["（通訳）「いくらでも払う、と」","仮面の向こうで、何かが笑った気がした。"],near:["（通訳）「……上限に近い、と」"],drop:["仮面の客は、静かに首を振った。"],win:["（通訳）「良い取引だった、と」"]}};
+
+const HINAKO_LIE_RATE=0.25;
+const FRAGMENTS=[
+"店長は失踪したのではない。契約の『支払い』として、店そのものに取り込まれたのだ。雛子はそれを知っていて、黙っている。",
+"雛子は元々、この店の最初の店主だった。百年以上前、彼女も血判を押し、そして『人形』として残ることを選んだ。",
+"契約相手が集めているのは金ではない。『欲に負けた人間』の記録だ。100万円は、ただの物差しに過ぎない。",
+];
+const NIGHT_EVENTS=[
+{text:"深夜、店の奥で物音がした。誰もいないはずの倉庫からだ。",a:{label:"見に行く",run:s=>{if(Math.random()<0.55){const g=ri(2,6)*10000;s.money+=g;return{t:`倉庫の隅に、店長のものと思われる封筒があった。中に${yen(g)}。`,good:true}}s.sanity-=8;return{t:"暗闇の中で、自分の名前を呼ぶ声がした。振り返っても誰もいない。正気-8。",bad:true}}},
+b:{label:"布団をかぶる",run:s=>{s.sanity=clamp(s.sanity+3,0,100);return{t:"音はやがて止んだ。朝まで震えていたが、少し眠れた。正気+3。"}}}},
+{text:"雛子が、珍しく静かに言った。「ねえ、今夜だけ、私の話を聞いてくれない？」",a:{label:"話を聞く",run:s=>{s.appraiseBonus+=1;return{t:"雛子は百年前の店の話をした。明日、鑑定の目が冴えそうだ。鑑定+1回。",good:true}}},
+b:{label:"寝る。明日も早い",run:s=>{s.sanity=clamp(s.sanity+5,0,100);return{t:"「……ふん、いいけど」雛子はそっぽを向いた。よく眠れた。正気+5。"}}}},
+{text:"知らない番号から電話がかかってきた。出ると、自分の声で「売るな」と言われた。",a:{label:"聞き返す",run:s=>{s.sanity-=6;s.attention+=2;return{t:"電話の向こうで、競りの声が聞こえた。明日の客が増えそうな予感がする。正気-6、注目度+2。",bad:true}}},
+b:{label:"すぐ切る",run:s=>{return{t:"切った。着信履歴には、何も残っていなかった。"}}}},
+{text:"店の前に、見知らぬ老人が立っている。「あんたが新しい店主か。気をつけな、七日目は――」",a:{label:"話を聞く",run:s=>{s.sanity-=4;s.finalHint=true;return{t:"老人は言った。「最後の品は、売れば金になる。だが、店はあんたを覚える」正気-4。",bad:true}}},
+b:{label:"追い返す",run:s=>{s.sanity=clamp(s.sanity+2,0,100);return{t:"老人は笑って消えた。……消えた？ 正気+2。"}}}},
+{text:"SNSで店の噂が広がっている。「午前二時だけ開く骨董屋」としてバズりかけている。",a:{label:"煽って拡散する",run:s=>{s.attention+=4;return{t:"注目度が上がった。買い手が高く買ってくれそうだ。注目度+4。",good:true}}},
+b:{label:"静観する",run:s=>{s.sanity=clamp(s.sanity+4,0,100);return{t:"平穏が一番だ。正気+4。"}}}},
+{text:"契約書が、勝手に開いている。新しい条文が一行、増えている気がする。",a:{label:"読む",run:s=>{s.sanity-=7;const g=ri(3,7)*10000;s.money+=g;return{t:`「誠意あるバイトには、臨時手当を支給する」……${yen(g)}が財布に入っていた。正気-7。`,good:true}}},
+b:{label:"閉じて寝る",run:s=>{return{t:"見なかったことにした。それが一番賢い。"}}}},
+{text:"雛子が言った。「ねえ、あんたの影、今日ちょっと薄くない？」",a:{label:"鏡で確認する",run:s=>{s.sanity-=9;return{t:"鏡の中の自分は、少し遅れて瞬きをした。正気-9。",bad:true}}},
+b:{label:"気のせいだと言う",run:s=>{s.sanity=clamp(s.sanity+3,0,100);return{t:"「……そうだといいね」正気+3。"}}}},
+{text:"澪から連絡が来た。「今夜、店の周りの気が悪い。結界を張ろうか？ 費用は3万円」",a:{label:"頼む（3万円）",run:s=>{if(s.money<30000)return{t:"金が足りなかった。澪は苦笑して電話を切った。"};s.money-=30000;s.sanity=clamp(s.sanity+12,0,100);return{t:"結界のおかげで、久しぶりにぐっすり眠れた。正気+12。",good:true}}},
+b:{label:"断る",run:s=>{return{t:"「……無理はしないで」澪はそれだけ言って切った。"}}}},
+];
+
+/* ---------- persistence ---------- */
+const store={
+ get(k,d){try{const v=localStorage.getItem("jumon_"+k);return v?JSON.parse(v):d}catch(e){return d}},
+ set(k,v){try{localStorage.setItem("jumon_"+k,JSON.stringify(v))}catch(e){}}
+};
+let codex=store.get("codex",{});
+let records=store.get("records",{runs:0,clears:0,best:0,fragments:0,hardUnlocked:false});
+let settings=store.get("settings",{bgm:0.5,se:0.7,mute:false});
+function saveAll(){store.set("codex",codex);store.set("records",records);store.set("settings",settings)}
+function codexMark(id,field){if(!codex[id])codex[id]={};codex[id][field]=true;saveAll()}
+
+/* ---------- audio ---------- */
+let AC=null,bgmGain=null,seGain=null,bgmTimer=null;
+function initAudio(){
+ if(AC){if(AC.state==="suspended")AC.resume();return}
+ try{
+  AC=new (window.AudioContext||window.webkitAudioContext)();
+  bgmGain=AC.createGain();seGain=AC.createGain();
+  bgmGain.connect(AC.destination);seGain.connect(AC.destination);
+  applyVolume();startBgm();
+ }catch(e){}
+}
+function applyVolume(){
+ if(!AC)return;
+ bgmGain.gain.value=settings.mute?0:settings.bgm*0.16;
+ seGain.gain.value=settings.mute?0:settings.se*0.5;
+}
+function tone(freq,dur,type,vol,when=0,slideTo=null){
+ if(!AC)return;
+ const t=AC.currentTime+when,o=AC.createOscillator(),g=AC.createGain();
+ o.type=type;o.frequency.setValueAtTime(freq,t);
+ if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+ g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+ o.connect(g);g.connect(seGain);o.start(t);o.stop(t+dur+0.05);
+}
+function se(name){
+ if(!AC||settings.mute)return;
+ if(name==="click")tone(660,0.07,"sine",0.25);
+ if(name==="bid"){tone(880,0.09,"triangle",0.35);tone(1320,0.12,"triangle",0.25,0.07)}
+ if(name==="gavel"){tone(180,0.16,"square",0.4,0,90);tone(180,0.16,"square",0.35,0.18,90)}
+ if(name==="coin"){tone(1560,0.1,"sine",0.3);tone(2090,0.16,"sine",0.25,0.08)}
+ if(name==="curse"){tone(196,1.1,"sine",0.35,0,185);tone(208,1.1,"sine",0.25,0,196)}
+ if(name==="drop")tone(440,0.15,"sine",0.2,0,330);
+}
+function startBgm(){
+ if(!AC||bgmTimer)return;
+ const notes=[110,130.8,164.8,196,220,261.6];
+ const pad=()=>{
+  if(!AC)return;
+  const t=AC.currentTime;
+  [110,164.8,220].forEach((f,i)=>{
+   const o=AC.createOscillator(),g=AC.createGain();
+   o.type="sine";o.frequency.value=f*(1+(Math.random()-0.5)*0.004);
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.32,t+2.5);
+   g.gain.linearRampToValueAtTime(0,t+7);
+   o.connect(g);g.connect(bgmGain);o.start(t);o.stop(t+7.2);
+  });
+  if(Math.random()<0.5){ // distant bell
+   const o=AC.createOscillator(),g=AC.createGain();
+   o.type="sine";o.frequency.value=pick(notes)*4;
+   g.gain.setValueAtTime(0.1,t+1);g.gain.exponentialRampToValueAtTime(0.0001,t+4);
+   o.connect(g);g.connect(bgmGain);o.start(t+1);o.stop(t+4.2);
+  }
+ };
+ pad();bgmTimer=setInterval(pad,6500);
+}
+document.addEventListener("pointerdown",()=>initAudio(),{once:false});
+
+/* ---------- game state ---------- */
+let S=null;
+function newRun(hard){
+ S={hard:!!hard,goal:hard?1500000:1000000,money:300000,sanity:100,day:1,attention:0,
+    inventory:[],appraiseLeft:2,appraiseBonus:0,contractCosts:[],whisper:null,finalHint:false,
+    pool:shuffle(ITEMS.map(i=>i.id)),soldFinal:null,borrowed:0,log:[]};
+ records.runs++;saveAll();
+}
+function itemById(id){return id==="final"?FINAL_ITEM:ITEMS.find(i=>i.id===id)}
+function makeInstance(id){
+ const base=itemById(id);
+ const value=round1k(rnd(base.value[0],base.value[1]));
+ const curse=clamp(base.curse+pick([-1,0,0,0,1]),1,5);
+ return {uid:Math.random().toString(36).slice(2),id,base,value,curse,
+   start:clamp(round1k(value*rnd(0.35,0.6)),30000,150000),
+   paid:0,heldNights:0,saleMult:1,fluct:1,purified:false,protection:null,appraised:{}};
+}
+function cursePips(c){return "◆".repeat(c)+"◇".repeat(5-c)}
+function genreTag(g){return `<span class="genre ${GENRES[g].cls}">${GENRES[g].name}</span>`}
+function itemCardHTML(it,extra=""){
+ return `<h3>${it.base.icon} ${it.base.name}</h3>
+ <p>${genreTag(it.base.genre)} <span class="tag">呪い（${GENRES[it.base.genre].curseName}）</span> <span class="curse">${cursePips(it.curse)}</span></p>
+ <p class="muted">${it.base.desc}</p>${extra}`;
+}
+function hud(){
+ if(!S){$("hud").style.display="none";return}
+ $("hud").style.display="block";
+ $("hud-day").innerHTML=`<b>${S.day}日目</b>/7日`;
+ $("hud-money").textContent=yen(S.money);
+ $("hud-sanity").textContent=S.sanity;
+ $("hud-goal").textContent=man(S.goal);
+ $("hud-bar").style.width=clamp(S.money/S.goal*100,0,100)+"%";
+}
+function logLine(text,cls=""){
+ S.log.push({text,cls});
+ const el=$("log");if(el){const d=document.createElement("div");if(cls)d.className=cls;d.innerHTML=text;el.appendChild(d);el.scrollTop=el.scrollHeight}
+}
+function logHTML(){return `<div id="log">${S.log.slice(-60).map(l=>`<div class="${l.cls}">${l.text}</div>`).join("")}</div>`}
+function hinako(text,serious=false){return `<div class="hinako-box${serious?" serious":""}">🎎 雛子「${text}」</div>`}
+function borrowBtnHTML(){return `<button class="btn small danger" id="btn-borrow">雛子から5万円借りる（正気-10）</button>`}
+function bindBorrow(refresh){
+ const b=$("btn-borrow");if(!b)return;
+ b.onclick=()=>{S.money+=50000;S.sanity-=10;S.borrowed+=50000;se("coin");logLine("雛子から5万円借りた。「利子は正気で払ってもらうから」","hinako");hud();if(checkSanityDeath())return;refresh()};
+}
+function checkSanityDeath(){
+ if(S.sanity>0)return false;
+ ending(false,"sanity");return true;
+}
+
+/* ---------- overlays ---------- */
+function openSheet(html){$("sheet").innerHTML=html;$("overlay").classList.add("open")}
+function closeSheet(){$("overlay").classList.remove("open")}
+$("overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeSheet()});
+function showInventory(){
+ const items=S&&S.inventory.length?S.inventory.map(it=>`<div class="codexitem"><b>${it.base.icon} ${it.base.name}</b><br>${genreTag(it.base.genre)} <span class="curse">${cursePips(it.curse)}</span><br><span class="tag">仕入 ${yen(it.paid)}／${it.heldNights}晩所持${it.purified?"／祓い済み":""}</span></div>`).join(""):"<p class='muted'>所持品はない。</p>";
+ openSheet(`<h2>所持品</h2><div class="codexgrid">${items}</div><button class="btn" onclick="closeSheet()">閉じる</button>`);
+}
+function showCodex(){
+ const all=[...ITEMS,FINAL_ITEM];
+ const html=all.map(b=>{
+  const c=codex[b.id]||{};const seen=c.seen||c.bought||c.sold||c.night;
+  if(!seen)return `<div class="codexitem locked"><b>？？？</b><br><span class="tag">未遭遇</span></div>`;
+  const marks=[c.bought?"落札":"",c.sold?"売却":"",c.night?"夜":""].filter(Boolean).join("・");
+  return `<div class="codexitem"><b>${b.icon} ${b.name}</b><br>${genreTag(b.genre)}<br><span class="tag">${b.desc}</span><br><span class="tag">${marks||"遭遇"}</span></div>`;
+ }).join("");
+ const frags=FRAGMENTS.slice(0,records.fragments).map(f=>`<p>${f}</p>`).join("")||"<p class='muted'>真実の断片はまだない。クリアするたびに1つ開く。</p>";
+ openSheet(`<h2>呪物図鑑</h2><p class="muted">記録：${records.runs}ラン／クリア${records.clears}回／最高所持金 ${yen(records.best)}</p><div class="codexgrid">${html}</div><hr><h3>真実の断片</h3>${frags}<button class="btn" onclick="closeSheet()">閉じる</button>`);
+}
+function showSettings(){
+ openSheet(`<h2>設定</h2>
+ <label>BGM音量</label><input type="range" id="vol-bgm" min="0" max="100" value="${settings.bgm*100}">
+ <label>SE音量</label><input type="range" id="vol-se" min="0" max="100" value="${settings.se*100}">
+ <button class="btn" id="btn-mute">${settings.mute?"ミュート解除":"ミュートする"}</button>
+ <button class="btn" onclick="closeSheet()">閉じる</button>`);
+ $("vol-bgm").oninput=e=>{settings.bgm=e.target.value/100;saveAll();initAudio();applyVolume()};
+ $("vol-se").oninput=e=>{settings.se=e.target.value/100;saveAll();initAudio();applyVolume();se("click")};
+ $("btn-mute").onclick=()=>{settings.mute=!settings.mute;saveAll();initAudio();applyVolume();showSettings()};
+}
+$("btn-inventory").onclick=()=>{initAudio();showInventory()};
+$("btn-codex2").onclick=()=>{initAudio();showCodex()};
+$("btn-settings2").onclick=()=>{initAudio();showSettings()};
+
+/* ---------- title / intro ---------- */
+function titleScreen(){
+ S=null;hud();
+ app.innerHTML=`
+ <h1>呪物オークション</h1>
+ <div class="sub">午前二時だけ開く骨董屋、七日間の競り</div>
+ <div class="card">
+  <p>高時給の深夜バイトに受かったら、骨董屋だった。</p>
+  <p>初日、店長は消えていた。残されていたのは置き手紙と、喋る日本人形・雛子だけ。</p>
+  <p>契約書の最後に「拇印」とあったので、深く考えずに押したら、血が滲んだ。</p>
+  <p><b>七日間で100万円を用意すること。</b>できなければ、契約相手が何かを持っていく。名前か、影か、記憶か――それは書かれていない。</p>
+ </div>
+ <button class="btn primary" id="btn-start">バイトを始める（通常・目標100万円）</button>
+ ${records.hardUnlocked?`<button class="btn danger" id="btn-hard">借金150万円モード</button>`:`<p class="muted" style="text-align:center">クリアすると借金150万円モードが開く</p>`}
+ <div class="row">
+  <button class="btn" id="btn-how">遊び方</button>
+  <button class="btn" id="btn-codex">図鑑</button>
+  <button class="btn" id="btn-settings">設定</button>
+ </div>
+ <p class="muted" style="text-align:center">記録：${records.runs}ラン／クリア${records.clears}回／最高 ${yen(records.best)}／断片 ${records.fragments}/3</p>
+ <div class="ver">${VERSION}</div>`;
+ $("btn-start").onclick=()=>{initAudio();se("gavel");newRun(false);introScreen()};
+ const h=$("btn-hard");if(h)h.onclick=()=>{initAudio();se("gavel");newRun(true);introScreen()};
+ $("btn-how").onclick=()=>{initAudio();showHow()};
+ $("btn-codex").onclick=()=>{initAudio();showCodex()};
+ $("btn-settings").onclick=()=>{initAudio();showSettings()};
+}
+function showHow(){
+ openSheet(`<h2>遊び方</h2>
+ <p><b>1〜6日目</b>：毎日3点が出品される。鑑定は1日2回まで（価値の目安／呪いの強さ／誰が欲しがるか、のどれか1つ）。</p>
+ <p><b>競り</b>：NPC3人とターン制。値上げは+5%／+15%／+40%、降りたら戻れない。NPCには見えない上限があり、近づくとセリフにサインが出る。</p>
+ <p><b>ブラフ</b>：欲しくない品を釣り上げて相手に高値で買わせると、その日の相手の予算が削れ、後の本命が安くなる。読み違えると自分が抱える。</p>
+ <p><b>夜</b>：抱えた品の呪いが発動する。和風=怨念（正気↓、囁きで情報）、西洋=契約（金↑、後で代償）、現代=拡散（売値↑、注目↑）。対策は塩・お札・澪の祓い・雛子に預ける。</p>
+ <p><b>売却</b>：翌日、買い手3人の提示から選ぶ。もう1晩抱えると価格が上下する。</p>
+ <p><b>7日目</b>：最終VIP競売。今度は売る側。頃合いを見て売るか、粘るか。</p>
+ <p>所持金が${"100万円"}（借金モードは150万円）以上でクリア。正気0で終わり。金が尽きたら雛子から正気と引き換えに借りられる。</p>
+ <button class="btn" onclick="closeSheet()">閉じる</button>`);
+}
+function introScreen(){
+ hud();
+ app.innerHTML=`<div class="card"><h2>1日目・午前二時</h2>
+ <p>店の奥で、日本人形がこちらを見ていた。</p>
+ ${hinako("あんたが新しいバイト？ ふーん、血判まで押して。……ま、七日間よろしく。死なない程度にね")}
+ <p>初期資金は<b>30万円</b>。目標は<b>${man(S.goal)}</b>。仕入れも返済も同じ財布だ。</p>
+ <p class="muted">今日の客が、もう来ている。</p></div>
+ <button class="btn primary" id="btn-go">競売を始める</button>`;
+ $("btn-go").onclick=()=>{se("click");startDay()};
+}
+
+/* ---------- day flow ---------- */
+let dayNPCs=[],dayLots=[],lotIndex=0;
+function drawNPCs(){
+ dayNPCs=shuffle(NPCS).slice(0,3).map(n=>{
+  const c={...n,budget:round1k(rnd(n.budget[0],n.budget[1])),spent:0,hotGenre:null,rampageToday:false,flamed:false};
+  if(n.fortune)c.hotGenre=pick(["wa","west","mod"]);
+  if(n.rampage&&Math.random()<0.25){c.rampageToday=true;c.budget+=150000}
+  if(n.volatile&&Math.random()<0.35){c.flamed=true;c.budget=Math.round(c.budget*0.55)}
+  return c;
+ });
+}
+function affinity(npc,it){
+ let a=npc.aff[it.base.genre];
+ if(npc.fortune)a=npc.hotGenre===it.base.genre?1.35:0.7;
+ a+=npc.curseLove*(it.curse-2);
+ if(it.base.husband&&npc.id==="shizue")a+=0.45;
+ if(npc.pride&&dayNPCs.some(n=>n.id==="soma"))a*=1.35;
+ if(npc.id==="soma"&&dayNPCs.some(n=>n.pride))a*=1.35;
+ if(npc.rampageToday)a*=1.3;
+ return a;
+}
+function npcLimit(npc,it){
+ let lim=it.value*affinity(npc,it)*0.80*rnd(0.92,1.08); // auction = wholesale, sale = retail
+ if(npc.marketCap)lim=Math.min(lim,it.value*0.88);
+ return Math.min(lim,npc.budget-npc.spent);
+}
+function startDay(){
+ hud();
+ if(S.day>=7){finalDay();return}
+ drawNPCs();
+ dayLots=[0,1,2].map(()=>makeInstance(S.pool.pop()));
+ dayLots.forEach(it=>codexMark(it.id,"seen"));
+ S.appraiseLeft=2+S.appraiseBonus;S.appraiseBonus=0;
+ S.log=[];
+ logLine(`―― ${S.day}日目・午前二時。競売が始まる。`,"sys");
+ if(S.whisper){logLine("昨夜の囁き："+S.whisper,"hinako");S.whisper=null}
+ dayNPCs.forEach(n=>{
+  let note="";
+  if(n.flamed)note="（炎上中で予算が減っているらしい）";
+  if(n.rampageToday)note="（親のカードを握りしめている）";
+  if(n.fortune)note=`（今日の星は${GENRES[n.hotGenre].name}を指しているらしい）`;
+  logLine(`${n.name}（${n.role}）が席についた。${note}`,"npc");
+ });
+ if(S.inventory.length)salePhase(0);
+ else appraisalPhase();
+}
+
+/* ---------- sale phase ---------- */
+function buyerOffers(it){
+ const buyers=shuffle(NPCS).slice(0,3);
+ return buyers.map(n=>{
+  let f=affinity(n,it)*1.05*rnd(0.88,1.05);
+  if(it.purified)f*=0.8;
+  f*=it.saleMult*it.fluct;
+  if(it.base.genre==="mod")f*=1+S.attention*0.015;
+  return {npc:n,price:Math.max(10000,round1k(it.value*f))};
+ }).sort((a,b)=>b.price-a.price);
+}
+function salePhase(idx){
+ hud();
+ if(idx>=S.inventory.length){appraisalPhase();return}
+ const it=S.inventory[idx];
+ const offers=buyerOffers(it);
+ app.innerHTML=`<div class="card"><h2>${S.day}日目・売却</h2>${itemCardHTML(it,
+  `<p class="muted">仕入 ${yen(it.paid)}／${it.heldNights}晩所持${it.purified?"／祓い済み（売値-20%）":""}</p>`)}
+  ${hinako(it.curse>=4?"それ、早く手放した方がいいよ。本気で言ってる":pick(["売るなら今のうち。抱えるなら夜が来るよ","買い手の顔、よく見な","欲張ると、呪われるよ？ ま、もう呪われてるけど"]),it.curse>=4)}
+  </div>
+  <div class="card"><h3>買い手の提示</h3>
+  ${offers.map((o,i)=>`<div class="offer"><span>${o.npc.name}<br><span class="tag">${o.npc.role}</span></span><b>${yen(o.price)}</b><button class="btn small" style="width:auto" data-offer="${i}">売る</button></div>`).join("")}
+  <hr>
+  <button class="btn" id="btn-hold">もう1晩抱える（価格が上下する）</button>
+  ${logHTML()}</div>`;
+ document.querySelectorAll("[data-offer]").forEach(b=>b.onclick=()=>{
+  const o=offers[+b.dataset.offer];
+  S.money+=o.price;se("coin");codexMark(it.id,"sold");
+  logLine(`${it.base.name}を${o.npc.name}に${yen(o.price)}で売った。（仕入 ${yen(it.paid)}）`,"good");
+  S.inventory.splice(idx,1);hud();salePhase(idx);
+ });
+ $("btn-hold").onclick=()=>{
+  it.fluct=rnd(0.85,1.22);se("click");
+  logLine(`${it.base.name}をもう1晩抱えることにした。`,"sys");
+  salePhase(idx+1);
+ };
+}
+
+/* ---------- appraisal phase ---------- */
+function hinakoHint(it){
+ if(it.curse>=4)return {text:pick([`……それは本当に危ない。買うなら覚悟して`,`ねえ、それだけは慎重に。私でも手に余る`]),serious:true};
+ const lie=Math.random()<HINAKO_LIE_RATE;
+ const kind=pick(["value","curse","who"]);
+ let text="";
+ if(kind==="value"){
+  const high=it.value>=150000;
+  text=(high!==lie)?"それ、見た目より値が付くと思うよ":"それ、大した値段にはならないんじゃない";
+ }else if(kind==="curse"){
+  const strong=it.curse>=3;
+  text=(strong!==lie)?"呪いはそこそこ強いね。夜、うるさいよ":"呪いは弱い方。抱えても平気じゃない";
+ }else{
+  const sorted=[...dayNPCs].sort((a,b)=>affinity(b,it)-affinity(a,it));
+  const who=lie?sorted[sorted.length-1]:sorted[0];
+  text=`${who.name}が目を付けてる気がする`;
+ }
+ return {text,serious:false};
+}
+function appraisalPhase(){
+ hud();lotIndex=0;
+ dayLots.forEach(it=>{if(!it.hint)it.hint=hinakoHint(it)});
+ const render=()=>{
+  app.innerHTML=`<div class="card"><h2>${S.day}日目・出品と鑑定</h2>
+  <p class="muted">鑑定はあと${S.appraiseLeft}回。情報は1つずつしか開かない。</p>
+  <p class="muted">今日の客：${dayNPCs.map(n=>n.name).join("／")}</p></div>
+  ${dayLots.map((it,i)=>{
+   const hint=it.hint;
+   const known=Object.entries(it.appraised).map(([k,v])=>`<p class="good" style="color:#a8d89a">鑑定（${k}）：${v}</p>`).join("");
+   return `<div class="card">${itemCardHTML(it,`<p>開始価格 <span class="price">${yen(it.start)}</span></p>${known}`)}
+   ${hinako(hint.text,hint.serious)}
+   <div class="row">
+    <button class="btn small" data-app="${i}:value" ${S.appraiseLeft<=0||it.appraised["価値"]?"disabled":""}>価値を鑑定</button>
+    <button class="btn small" data-app="${i}:curse" ${S.appraiseLeft<=0||it.appraised["呪い"]?"disabled":""}>呪いを鑑定</button>
+    <button class="btn small" data-app="${i}:who" ${S.appraiseLeft<=0||it.appraised["買い手"]?"disabled":""}>買い手を鑑定</button>
+   </div></div>`;
+  }).join("")}
+  <button class="btn primary" id="btn-auction">競りを始める</button>
+  ${borrowBtnHTML()}
+  <div class="card">${logHTML()}</div>`;
+  document.querySelectorAll("[data-app]").forEach(b=>b.onclick=()=>{
+   const [i,kind]=b.dataset.app.split(":");const it=dayLots[+i];
+   S.appraiseLeft--;se("click");
+   if(kind==="value")it.appraised["価値"]=`${man(it.value*0.8)}〜${man(it.value*1.25)}ほど`;
+   if(kind==="curse")it.appraised["呪い"]=`強さ ${it.curse}/5（${GENRES[it.base.genre].curseName}）`;
+   if(kind==="who"){const top=[...dayNPCs].sort((a,b)=>affinity(b,it)-affinity(a,it))[0];it.appraised["買い手"]=`${top.name}が最も欲しがっている`}
+   render();
+  });
+  $("btn-auction").onclick=()=>{se("gavel");auctionLot(0)};
+  bindBorrow(render);
+ };
+ render();
+}
+
+/* ---------- auction ---------- */
+let A=null;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function auctionLot(idx){
+ lotIndex=idx;
+ if(idx>=dayLots.length){prepPhase();return}
+ const it=dayLots[idx];
+ A={it,price:it.start,leader:null,playerIn:true,busy:false,playerRaises:0,
+    npcs:dayNPCs.map(n=>({npc:n,active:true,limit:npcLimit(n,it),extended:false}))};
+ logLine(`―― 第${idx+1}品「${it.base.name}」開始価格 ${yen(it.start)}`,"sys");
+ renderAuction();
+}
+function leaderName(){
+ if(!A.leader)return "まだ誰も";
+ if(A.leader==="player")return "あなた";
+ return A.npcs.find(x=>x.npc.id===A.leader).npc.name;
+}
+function renderAuction(msg=""){
+ hud();const it=A.it;
+ app.innerHTML=`<div class="card"><h2>${S.day}日目・競り ${lotIndex+1}/3</h2>
+ ${itemCardHTML(it)}
+ <p>現在価格 <span class="price">${yen(A.price)}</span></p>
+ <p class="muted">最高入札者：${leaderName()}／所持金 ${yen(S.money)}</p>
+ ${msg?hinako(msg):""}
+ <hr>
+ ${A.npcs.map(x=>`<div class="npcrow ${x.active?"":"out"} ${A.leader===x.npc.id?"lead":""}">
+   <span>${x.npc.name}<span class="tag"> ${x.npc.role}</span></span>
+   <span class="tag">${x.active?(A.leader===x.npc.id?"最高入札中":"参加中"):"降りた"}／今日の落札 ${yen(x.npc.spent)}</span></div>`).join("")}
+ </div>
+ <div class="card">
+ <div class="row">
+  <button class="btn" data-raise="0.05" ${A.busy||!A.playerIn||round1k(A.price*1.05)>S.money?"disabled":""}>+5%<br><span class="tag">${yen(round1k(A.price*1.05))}</span></button>
+  <button class="btn" data-raise="0.15" ${A.busy||!A.playerIn||round1k(A.price*1.15)>S.money?"disabled":""}>+15%<br><span class="tag">${yen(round1k(A.price*1.15))}</span></button>
+  <button class="btn" data-raise="0.40" ${A.busy||!A.playerIn||round1k(A.price*1.40)>S.money?"disabled":""}>+40% 威圧<br><span class="tag">${yen(round1k(A.price*1.40))}</span></button>
+ </div>
+ <button class="btn danger" id="btn-drop" ${A.busy||!A.playerIn?"disabled":""}>降りる（戻れない）</button>
+ ${S.money<A.price?borrowBtnHTML():""}
+ ${logHTML()}
+ </div>`;
+ document.querySelectorAll("[data-raise]").forEach(b=>b.onclick=()=>playerRaise(+b.dataset.raise));
+ const d=$("btn-drop");if(d)d.onclick=()=>playerDrop();
+ bindBorrow(()=>renderAuction());
+}
+async function playerRaise(pct){
+ if(A.busy)return;A.busy=true;A.playerRaises++;
+ A.price=round1k(A.price*(1+pct));A.leader="player";se("bid");
+ logLine(`あなたが ${yen(A.price)} を提示した。`,"good");
+ // personality reactions to player heat
+ A.npcs.forEach(x=>{
+  if(!x.active)return;
+  if(x.npc.mimic&&(pct>=0.4||A.playerRaises>=3))x.limit*=1.07;
+  if(x.npc.hatesLosing&&!x.extended){x.limit*=1.12;x.extended=true}
+ });
+ renderAuction();
+ await wait(420);
+ await npcRound();
+}
+async function npcRound(){
+ // NPCs respond in turn until none raises or player must act
+ let someoneRaised=true;
+ while(someoneRaised){
+  someoneRaised=false;
+  for(const x of A.npcs){
+   if(!x.active||A.leader===x.npc.id)continue;
+   const next=round1k(A.price*(1+rnd(x.npc.raise[0],x.npc.raise[1])));
+   const budgetLeft=x.npc.budget-x.npc.spent;
+   const willing=next<=x.limit&&next<=budgetLeft&&(A.price<x.limit*0.72||Math.random()<0.75);
+   if(willing){
+    A.price=Math.min(next,round1k(Math.min(x.limit,budgetLeft)));
+    if(A.price<=round1k(A.price))A.price=Math.max(A.price,round1k(A.price));
+    A.leader=x.npc.id;someoneRaised=true;se("bid");
+    const near=A.price>x.limit*0.8;
+    logLine(`${x.npc.name}が ${yen(A.price)}。${pick(near?x.npc.lines.near:x.npc.lines.bid)}`,"npc");
+    renderAuction();await wait(460);
+    if(A.playerIn)break; // back to player after each NPC raise
+   }else{
+    x.active=false;se("drop");
+    logLine(`${x.npc.name}が降りた。${pick(x.npc.lines.drop)}`,"npc");
+    renderAuction();await wait(360);
+   }
+  }
+  if(A.playerIn&&A.leader!=="player")break;
+  if(!A.npcs.some(x=>x.active))break;
+ }
+ A.busy=false;
+ if(!A.playerIn&&A.npcs.filter(x=>x.active).length<=1){
+  return finishLot(A.leader&&A.leader!=="player"?A.leader:null);
+ }
+ if(!A.npcs.some(x=>x.active)){
+  if(A.leader==="player")return finishLot("player");
+  if(A.leader)return finishLot(A.leader);
+  return finishLot(null);
+ }
+ if(A.leader==="player"&&!A.npcs.some(x=>x.active))return finishLot("player");
+ renderAuction(A.leader==="player"?"……誰も来ないね。あんたの勝ちかも":pick(["どうする？ 降りるなら今のうち","相手の顔、見た？","釣り上げるなら、ここだよ"]));
+ if(A.leader==="player")return finishLot("player");
+}
+async function playerDrop(){
+ if(A.busy)return;A.busy=true;A.playerIn=false;se("drop");
+ logLine("あなたは降りた。競りは続く……","sys");
+ renderAuction();await wait(420);
+ await npcRound();
+}
+function finishLot(winner){
+ const it=A.it;se("gavel");
+ let msg="";
+ if(winner==="player"){
+  S.money-=A.price;it.paid=A.price;S.inventory.push(it);codexMark(it.id,"bought");
+  msg=`落札！「${it.base.name}」を ${yen(A.price)} で手に入れた。夜が来る前に、対策を考えよう。`;
+  logLine(msg,"good");
+ }else if(winner){
+  const x=A.npcs.find(y=>y.npc.id===winner);
+  x.npc.spent+=A.price;
+  msg=`${x.npc.name}が ${yen(A.price)} で落札した。${pick(x.npc.lines.win)}`;
+  logLine(msg,"npc");
+ }else{
+  msg=`誰も落札しなかった。「${it.base.name}」は倉庫に戻された。`;
+  logLine(msg,"sys");
+ }
+ hud();
+ app.innerHTML=`<div class="card"><h2>競り ${lotIndex+1}/3 終了</h2>${itemCardHTML(it)}<p>${msg}</p>
+ ${hinako(winner==="player"?(it.curse>=4?"……買っちゃったんだ。夜、覚悟して":"ま、悪くない買い物じゃない"):pick(["予算を削れたなら上出来","次、次。切り替えな","あの人の財布、軽くなったね"]),winner==="player"&&it.curse>=4)}
+ </div>
+ <button class="btn primary" id="btn-next">${lotIndex+1<dayLots.length?"次の品へ":"夜の支度へ"}</button>
+ <div class="card">${logHTML()}</div>`;
+ $("btn-next").onclick=()=>{se("click");auctionLot(lotIndex+1)};
+}
+
+/* ---------- night prep / countermeasures ---------- */
+function prepPhase(){
+ hud();
+ const render=()=>{
+  app.innerHTML=`<div class="card"><h2>${S.day}日目・夜の支度</h2>
+  <p class="muted">抱えた品の呪いは夜に発動する。対策を選ぼう。</p>
+  ${hinako("塩は5千円、お札は1万5千円。澪に祓ってもらえば安全だけど売値は2割引。私に預けられるのは1つだけ。……文句は言うけどね")}
+  </div>
+  ${S.inventory.length?S.inventory.map((it,i)=>`<div class="card">${itemCardHTML(it,
+    `<p class="muted">仕入 ${yen(it.paid)}${it.purified?"／祓い済み":""}${it.protection?`／対策：${{salt:"塩",ofuda:"お札",hinako:"雛子に預けた"}[it.protection]}`:""}</p>`)}
+   ${it.purified||it.protection?"":`<div class="row">
+    <button class="btn small" data-prep="${i}:salt" ${S.money<5000?"disabled":""}>塩 ¥5,000</button>
+    <button class="btn small" data-prep="${i}:ofuda" ${S.money<15000?"disabled":""}>お札 ¥15,000</button>
+   </div><div class="row">
+    <button class="btn small" data-prep="${i}:purify">澪に祓ってもらう（売値-20%）</button>
+    <button class="btn small" data-prep="${i}:hinako" ${S.inventory.some(x=>x.protection==="hinako")?"disabled":""}>雛子に預ける</button>
+   </div>`}
+  </div>`).join(""):`<div class="card"><p>所持品はない。今夜は静かに眠れそうだ。</p></div>`}
+  <button class="btn primary" id="btn-night">夜を迎える</button>
+  ${borrowBtnHTML()}
+  <div class="card">${logHTML()}</div>`;
+  document.querySelectorAll("[data-prep]").forEach(b=>b.onclick=()=>{
+   const [i,kind]=b.dataset.prep.split(":");const it=S.inventory[+i];se("click");
+   if(kind==="salt"){S.money-=5000;it.protection="salt";logLine(`${it.base.name}に塩を盛った。`,"sys")}
+   if(kind==="ofuda"){S.money-=15000;it.protection="ofuda";logLine(`${it.base.name}にお札を貼った。`,"sys")}
+   if(kind==="purify"){it.purified=true;it.curse=0;logLine(`澪が${it.base.name}を祓った。「もう大丈夫。ただ、価値は少し下がる」`,"good")}
+   if(kind==="hinako"){it.protection="hinako";logLine(`雛子に${it.base.name}を預けた。「は？ 私が子守するの？ ……仕方ないなあ」`,"hinako")}
+   hud();render();
+  });
+  $("btn-night").onclick=()=>{se("curse");nightPhase()};
+  bindBorrow(render);
+ };
+ render();
+}
+
+/* ---------- night ---------- */
+function nightPhase(){
+ hud();
+ const lines=[];
+ const held=S.inventory.filter(it=>!it.purified&&it.protection!=="ofuda"&&it.protection!=="hinako");
+ const hasPurifier=S.inventory.some(it=>it.base.purify&&!it.purified);
+ const genreCount={wa:0,west:0,mod:0};
+ held.forEach(it=>genreCount[it.base.genre]++);
+ if(hasPurifier&&held.length>1)lines.push({t:"数珠の静けさが、他の呪いを少し鎮めている。",cls:"good"});
+ // delayed contract costs due tonight
+ S.contractCosts=S.contractCosts.filter(c=>{
+  if(c.dueDay<=S.day){
+   if(c.type==="sanity"){S.sanity-=8;lines.push({t:"西洋の契約の代償が来た。夢の中で、何かに名前を呼ばれ続けた。正気-8。",cls:"bad"})}
+   if(c.type==="money"){const loss=Math.min(S.money,30000);S.money-=loss;lines.push({t:`契約の代償として、財布から${yen(loss)}が消えていた。`,cls:"bad"})}
+   if(c.type==="item"&&S.inventory.length){const gone=S.inventory.splice(Math.floor(Math.random()*S.inventory.length),1)[0];lines.push({t:`朝、${gone.base.name}が消えていた。契約の代償だ。`,cls:"bad"})}
+   return false;
+  }
+  return true;
+ });
+ held.forEach(it=>{
+  codexMark(it.id,"night");it.heldNights++;
+  const amp=genreCount[it.base.genre]>=2?1:0;
+  const calm=hasPurifier&&!it.base.purify?1:0;
+  let power=Math.max(0,it.curse+amp-calm);
+  if(it.protection==="salt")power=Math.ceil(power/2);
+  if(power<=0){lines.push({t:`${it.base.icon} ${it.base.name}は、今夜は静かだった。`,cls:"sys"});return}
+  if(it.base.genre==="wa"){
+   const loss=2+power;S.sanity-=loss;
+   const tomorrow=S.pool.length?itemById(S.pool[S.pool.length-1]):null;
+   if(tomorrow)S.whisper=`明日の出品に${GENRES[tomorrow.genre].name}の品がある。「${tomorrow.name}」……という声がした。`;
+   lines.push({t:`${it.base.icon} ${it.base.name}の怨念が囁く。明日の品の噂が漏れてきた。正気-${loss}。`,cls:"bad"});
+  }else if(it.base.genre==="west"){
+   if(Math.random()<0.6){const g=power*ri(4,8)*1000;S.money+=g;lines.push({t:`${it.base.icon} ${it.base.name}との契約が金を呼んだ。${yen(g)}が手に入った。代償は、後日。`,cls:"good"})}
+   else{S.appraiseBonus+=1;lines.push({t:`${it.base.icon} ${it.base.name}の契約で目が冴えた。明日の鑑定+1回。代償は、後日。`,cls:"good"})}
+   S.contractCosts.push({dueDay:S.day+ri(1,2),type:pick(["sanity","money","item"])});
+  }else{
+   S.attention+=power;it.saleMult=Math.min(1.6,it.saleMult+0.07*power);
+   let extra="";
+   if(Math.random()<0.3){S.sanity-=3;extra="変な客が店の前をうろついていた。正気-3。"}
+   lines.push({t:`${it.base.icon} ${it.base.name}がSNSで話題になっている。売値が上がりそうだ。注目度+${power}。${extra}`,cls:"npc"});
+  }
+ });
+ S.inventory.forEach(it=>{if(it.protection==="salt"||it.protection==="ofuda"||it.protection==="hinako")it.protection=null});
+ if(!held.length)lines.push({t:"静かな夜だった。雛子が小さく鼻歌を歌っている。",cls:"sys"});
+ lines.forEach(l=>logLine(l.t,l.cls));
+ hud();
+ if(checkSanityDeath())return;
+ const ev=pick(NIGHT_EVENTS);
+ app.innerHTML=`<div class="card"><h2>${S.day}日目・夜</h2>
+ ${lines.map(l=>`<p class="${l.cls==="bad"?"": ""}" style="${l.cls==="bad"?"color:#e08a80":l.cls==="good"?"color:#a8d89a":""}">${l.t}</p>`).join("")}
+ <hr><p>${ev.text}</p></div>
+ <button class="btn" id="ev-a">${ev.a.label}</button>
+ <button class="btn" id="ev-b">${ev.b.label}</button>
+ <div class="card">${logHTML()}</div>`;
+ const choose=side=>{
+  const r=ev[side].run(S);se(r.bad?"curse":"click");
+  logLine(r.t,r.bad?"bad":r.good?"good":"sys");hud();
+  if(checkSanityDeath())return;
+  app.innerHTML=`<div class="card"><h2>${S.day}日目・夜</h2><p>${r.t}</p>
+  ${hinako(pick(["……ま、生きてるならいいけど","明日も競りだよ。寝な","あと"+(7-S.day)+"日。頑張りな、バイト"]))}
+  </div>
+  <button class="btn primary" id="btn-nextday">${S.day+1}日目へ</button>
+  <div class="card">${logHTML()}</div>`;
+  $("btn-nextday").onclick=()=>{S.day++;se("click");startDay()};
+ };
+ $("ev-a").onclick=()=>choose("a");
+ $("ev-b").onclick=()=>choose("b");
+}
+
+/* ---------- day 7: final VIP auction (player sells) ---------- */
+let F=null;
+function finalDay(){
+ hud();S.log=[];
+ logLine("―― 7日目・最終VIP競売。今夜は、あなたが売る側だ。","sys");
+ const guests=[...shuffle(NPCS).slice(0,3),VIP].map(n=>({...n,budget:n.budget[1],spent:0,hotGenre:pick(["wa","west","mod"])}));
+ F={guests,queue:[...S.inventory],index:0,finalDone:false};
+ app.innerHTML=`<div class="card"><h2>7日目・最終VIP競売</h2>
+ <p>仮面をつけた客が、奥の席に座っている。顔のない海外コレクター――VIP客だ。</p>
+ <p>今夜は抱えた品を売る競り。客同士が値段を吊り上げ合う。頃合いを見て売るか、粘るかはあなた次第。粘りすぎると、客は冷める。</p>
+ <p>現在の所持金 <b>${yen(S.money)}</b>／目標 ${man(S.goal)}</p>
+ ${hinako("最後の夜だよ。……ねえ、バイト。あんた、ここまでよくやったと思う。……一回だけ言ってあげる")}
+ </div>
+ <button class="btn primary" id="btn-final">${F.queue.length?"競売を始める":"最終の品へ"}</button>
+ <div class="card">${logHTML()}</div>`;
+ $("btn-final").onclick=()=>{se("gavel");finalSellNext()};
+}
+function finalSellNext(){
+ if(F.index>=F.queue.length){finalLot();return}
+ const it=F.queue[F.index];
+ const bidders=F.guests.map(n=>{
+  let lim=it.value*affinity(n,it)*rnd(0.95,1.15);
+  if(it.purified)lim*=0.8;
+  lim*=it.saleMult;
+  if(it.base.genre==="mod")lim*=1+S.attention*0.015;
+  return {npc:n,limit:round1k(lim),active:true};
+ });
+ F.current={it,bidders,price:round1k(it.value*0.55),leader:null,rounds:0};
+ logLine(`――「${it.base.name}」の競りが始まる。`,"sys");
+ finalRound(true);
+}
+function renderFinal(msg=""){
+ hud();const c=F.current,it=c.it;
+ app.innerHTML=`<div class="card"><h2>最終競売 ${F.index+1}/${F.queue.length}</h2>
+ ${itemCardHTML(it,`<p class="muted">仕入 ${yen(it.paid)}${it.purified?"／祓い済み":""}</p>`)}
+ <p>現在の提示 <span class="price">${yen(c.price)}</span></p>
+ <p class="muted">最高提示：${c.leader?c.leader.name:"まだ誰も"}／売れば所持金 ${yen(S.money+c.price)}</p>
+ ${msg?hinako(msg):""}
+ <hr>
+ ${c.bidders.map(b=>`<div class="npcrow ${b.active?"":"out"} ${c.leader===b.npc?"lead":""}"><span>${b.npc.name}</span><span class="tag">${b.active?"参加中":"降りた"}</span></div>`).join("")}
+ </div>
+ <button class="btn primary" id="btn-accept" ${c.leader?"":"disabled"}>${yen(c.price)} で売る</button>
+ <button class="btn" id="btn-holdout">もう少し粘る</button>
+ <div class="card">${logHTML()}</div>`;
+ $("btn-accept").onclick=()=>finalAccept();
+ $("btn-holdout").onclick=()=>finalRound(false);
+}
+async function finalRound(first){
+ const c=F.current;c.rounds++;
+ let raised=false;
+ for(const b of shuffle(c.bidders)){
+  if(!b.active||c.leader===b.npc)continue;
+  const next=round1k(c.price*(1+rnd(0.08,0.22)));
+  if(next<=b.limit&&Math.random()<0.85){
+   c.price=next;c.leader=b.npc;raised=true;se("bid");
+   logLine(`${b.npc.name}が ${yen(c.price)}。${pick(b.npc.lines.bid)}`,"npc");
+   renderFinal();await wait(480);break;
+  }else if(c.price>b.limit*0.85){
+   b.active=false;se("drop");
+   logLine(`${b.npc.name}が降りた。${pick(b.npc.lines.drop)}`,"npc");
+   renderFinal();await wait(360);
+  }
+ }
+ if(!c.leader){const best=[...c.bidders].sort((a,b)=>b.limit-a.limit)[0];c.price=Math.max(10000,round1k(best.limit*0.9));c.leader=best.npc;logLine(`${best.npc.name}が ${yen(c.price)} を提示した。`,"npc")}
+ const stillIn=c.bidders.filter(b=>b.active&&b.npc!==c.leader);
+ if(!raised&&!stillIn.length){
+  renderFinal("……もう誰も上げないね。今が売り時だよ");
+  return;
+ }
+ renderFinal(c.rounds>=4?"粘りすぎると冷めるよ。……たぶん":pick(["まだ上がるかもね","客の顔、見な","欲張りすぎると、呪われるよ"]));
+}
+function finalAccept(){
+ const c=F.current,it=c.it;
+ S.money+=c.price;se("gavel");codexMark(it.id,"sold");
+ logLine(`「${it.base.name}」を${c.leader.name}に${yen(c.price)}で売った。`,"good");
+ S.inventory=S.inventory.filter(x=>x!==it);
+ F.index++;hud();finalSellNext();
+}
+function finalLot(){
+ const it=makeInstance("final");codexMark("final","seen");
+ app.innerHTML=`<div class="card"><h2>最終の品</h2>
+ ${itemCardHTML(it)}
+ <p>仮面のVIP客が、身を乗り出した。通訳が言う。「その箱に、<b>${yen(200000)}</b>払う、と」</p>
+ ${S.finalHint?`<p class="muted">老人の言葉が蘇る。「最後の品は、売れば金になる。だが、店はあんたを覚える」</p>`:""}
+ ${hinako("……それは、店長の。売るかどうかは、あんたが決めて。私は……何も言わない",true)}
+ <p>現在の所持金 <b>${yen(S.money)}</b>／目標 ${man(S.goal)}</p>
+ </div>
+ <button class="btn danger" id="btn-sellfinal">小箱を20万円で売る</button>
+ <button class="btn primary" id="btn-keepfinal">売らない</button>
+ <div class="card">${logHTML()}</div>`;
+ $("btn-sellfinal").onclick=()=>{
+  S.money+=200000;S.soldFinal=true;S.sanity-=15;se("curse");codexMark("final","sold");
+  logLine("小箱を売った。仮面の向こうで、何かが満足そうに笑った。正気-15。","bad");
+  hud();ending(S.money>=S.goal&&S.sanity>0,S.sanity<=0?"sanity":"money");
+ };
+ $("btn-keepfinal").onclick=()=>{
+  S.soldFinal=false;se("click");
+  logLine("小箱を売らなかった。雛子が、ほんの少しだけ笑った気がした。","hinako");
+  ending(S.money>=S.goal,"money");
+ };
+}
+
+/* ---------- ending ---------- */
+function ending(clear,reason){
+ hud();
+ records.best=Math.max(records.best,S.money);
+ let title="",body="",rank="";
+ if(clear){
+  records.clears++;
+  if(records.fragments<3)records.fragments++;
+  records.hardUnlocked=true;
+  const over=S.money-S.goal;
+  rank=over>=400000?"S":over>=200000?"A":over>=50000?"B":"C";
+  title="契約、完了";
+  body=`<p>午前二時、契約書がひとりでに燃え上がり、灰になった。</p>
+  <p>所持金 <b>${yen(S.money)}</b>（目標 ${man(S.goal)}）ランク <b>${rank}</b></p>
+  ${S.soldFinal?`<p>小箱は、もうない。店は静かだ。……静かすぎる。雛子の声も、もう聞こえない気がする。</p>`
+               :`<p>小箱は金庫に戻した。雛子が言った。「……ま、悪くないバイトだったよ。また来な」</p>`}
+  ${hinako(rank==="S"?"は？ その金額、どうやったの。……私より商売うまいじゃん":rank==="A"?"ふーん、やるじゃん。認めてあげる":"ギリギリだったね。心臓に悪いバイトだったでしょ")}
+  <p class="muted">真実の断片が1つ開いた（${records.fragments}/3）。借金150万円モード解放。</p>`;
+ }else if(reason==="sanity"){
+  title="契約の代償";
+  body=`<p>正気が尽きた。午前二時、店の奥から誰かが歩いてくる音がした。</p>
+  <p>翌朝、店には新しい日本人形が一体、増えていたという。</p>
+  ${hinako("……だから言ったのに。ねえ、聞こえてる？",true)}
+  <p>所持金 ${yen(S.money)}／目標 ${man(S.goal)}</p>`;
+ }else{
+  const short=S.goal-S.money;
+  title="七日目の朝";
+  body=`<p>七日間が終わった。所持金は <b>${yen(S.money)}</b>。目標まであと <b>${yen(short)}</b> 足りない。</p>
+  ${short<=50000?`<p>あと少しだった。契約書の文字が、ゆっくりと滲んでいく。何を持っていかれるのかは、まだ分からない。</p>`
+    :short<=200000?`<p>契約相手は、まだ姿を見せない。ただ、影が昨日より少し薄い気がする。</p>`
+    :`<p>店の灯りが消えた。自分の名前を、思い出せない瞬間がある。</p>`}
+  ${hinako("……次は、もっと上手くやりな。私が教えてあげるから")}
+  `;
+ }
+ saveAll();
+ app.innerHTML=`<div class="card"><h2>${title}</h2>${body}
+ <p class="muted">借入総額 ${yen(S.borrowed)}／正気 ${Math.max(0,S.sanity)}／注目度 ${S.attention}</p></div>
+ <button class="btn primary" id="btn-again">もう一度バイトする</button>
+ <div class="row"><button class="btn" id="btn-codex3">図鑑</button><button class="btn" id="btn-title">タイトルへ</button></div>
+ <div class="ver">${VERSION}</div>`;
+ $("btn-again").onclick=()=>{initAudio();newRun(S.hard);introScreen()};
+ $("btn-codex3").onclick=()=>showCodex();
+ $("btn-title").onclick=()=>titleScreen();
+}
+
+titleScreen();
+</script>
+</body>
+</html>
