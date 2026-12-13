@@ -6,26 +6,46 @@
 <title>呪物オークション</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-:root{--bg:#14100d;--panel:#211a14;--panel2:#2b2118;--line:#4a3826;--gold:#c9a45c;--gold2:#e8cf94;--text:#ece2d0;--muted:#b3a58c;--red:#c0554a;--green:#7fae6e;--purple:#9a7fc0}
-html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:"Hiragino Mincho ProN","Yu Mincho",serif}
-body{max-width:560px;margin:0 auto;padding:10px 12px 40px}
+:root{--bg:#070503;--panel:rgba(26,19,13,.88);--panel2:rgba(38,28,18,.92);--line:#4a3826;--gold:#c9a45c;--gold2:#e8cf94;--text:#ece2d0;--muted:#b3a58c;--red:#c0554a;--green:#7fae6e;--purple:#9a7fc0;--candle:#ffb45e}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:"Hiragino Mincho ProN","Yu Mincho",serif;transition:background 1.6s ease}
+body{max-width:560px;margin:0 auto;padding:10px 12px 40px;position:relative;min-height:100vh}
+body::before{content:"";position:fixed;inset:-10%;z-index:0;pointer-events:none;
+ background:radial-gradient(ellipse 70% 45% at 50% 18%,rgba(255,160,60,.20),rgba(255,120,40,.07) 45%,transparent 70%),
+ radial-gradient(ellipse 90% 60% at 50% 110%,rgba(180,60,30,.10),transparent 65%);
+ animation:candle 7s ease-in-out infinite alternate}
+body::after{content:"";position:fixed;inset:0;z-index:60;pointer-events:none;
+ background:radial-gradient(ellipse 105% 90% at 50% 45%,transparent 52%,rgba(0,0,0,.78) 100%);
+ transition:box-shadow 1.2s ease}
+@keyframes candle{0%{opacity:.75;transform:translateX(-1.2%) scale(1)}35%{opacity:1}55%{opacity:.85;transform:translateX(.8%) scale(1.02)}80%{opacity:.95}100%{opacity:.8;transform:translateX(1.4%) scale(1.01)}}
+#darken{position:fixed;inset:0;background:#000;opacity:0;z-index:1;pointer-events:none;transition:opacity 1.1s ease}
+#hud,#app{position:relative;z-index:2}
+body.night{background:#000}
+body.night::before{opacity:.18;animation-duration:11s}
+body.night .card{background:rgba(5,4,3,.92);border-color:#2c2115}
+body.night #app p,body.night #app h2{animation:nightfade 2.2s ease both}
+body.night .btn{border-color:var(--candle);color:#ffd9a0;box-shadow:0 0 14px rgba(255,160,60,.28),inset 0 0 10px rgba(255,140,40,.12)}
+@keyframes nightfade{from{opacity:0}to{opacity:1}}
+body.low-sanity::after{box-shadow:inset 0 0 90px 30px rgba(160,20,10,.55);animation:sanitypulse 4.5s ease-in-out infinite}
+body.low-sanity #app{ text-shadow:1px 0 rgba(200,60,40,.35),-1px 0 rgba(80,120,200,.25)}
+@keyframes sanitypulse{0%,100%{box-shadow:inset 0 0 70px 18px rgba(160,20,10,.35)}50%{box-shadow:inset 0 0 110px 42px rgba(170,25,12,.62)}}
 button{font-family:inherit;cursor:pointer}
-h1{font-size:30px;letter-spacing:.18em;text-align:center;color:var(--gold2);margin:26px 0 4px}
+h1{font-size:30px;letter-spacing:.18em;text-align:center;color:var(--gold2);margin:26px 0 4px;text-shadow:0 0 22px rgba(255,150,50,.35)}
+.stamp{display:inline-block;margin-left:8px;padding:2px 5px;border:2px solid #b03a2a;color:#d95a44;border-radius:4px;font-size:15px;letter-spacing:.1em;transform:rotate(6deg);vertical-align:middle;text-shadow:none;box-shadow:inset 0 0 6px rgba(176,58,42,.5)}
 .sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:18px}
 .ver{text-align:center;color:var(--muted);font-size:12px;margin-top:14px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0;box-shadow:0 4px 24px rgba(0,0,0,.55)}
 .card h2{margin:0 0 8px;font-size:18px;color:var(--gold2)}
 .card h3{margin:0 0 6px;font-size:16px;color:var(--gold2)}
 p{line-height:1.65;margin:6px 0;font-size:15px}
 .muted{color:var(--muted);font-size:13px}
-.btn{display:block;width:100%;padding:13px;margin:8px 0;background:var(--panel2);border:1px solid var(--gold);color:var(--gold2);border-radius:8px;font-size:16px}
+.btn{display:block;width:100%;padding:13px;margin:8px 0;background:var(--panel2);border:1px solid var(--gold);color:var(--gold2);border-radius:8px;font-size:16px;transition:box-shadow .4s ease,background .4s ease}
 .btn:active{background:#3a2c1c}
 .btn:disabled{opacity:.38;cursor:default}
-.btn.primary{background:#4a3517;font-weight:bold}
+.btn.primary{background:#4a3517;font-weight:bold;box-shadow:0 0 12px rgba(255,160,60,.18)}
 .btn.danger{border-color:var(--red);color:#e8a49c}
 .btn.small{padding:8px;font-size:14px}
 .row{display:flex;gap:8px}.row>*{flex:1}
-#hud{position:sticky;top:0;z-index:20;background:#1a140f;border-bottom:1px solid var(--line);padding:8px 2px;font-size:14px}
+#hud{position:sticky;top:0;z-index:20;background:rgba(16,11,7,.94);border-bottom:1px solid var(--line);padding:8px 2px;font-size:14px}
 #hud.stats{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
 #hud b{color:var(--gold2)}
 .bar{height:8px;background:#332619;border-radius:4px;margin-top:6px;overflow:hidden}
@@ -33,17 +53,33 @@ p{line-height:1.65;margin:6px 0;font-size:15px}
 .genre{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;border:1px solid}
 .g-wa{color:#e0a3a3;border-color:#8a4a4a}.g-west{color:#a3c0e0;border-color:#4a628a}.g-mod{color:#a3e0b8;border-color:#4a8a5e}
 .curse{color:var(--purple);letter-spacing:2px}
-.price{font-size:22px;color:var(--gold2);font-weight:bold}
-#log{background:#100c09;border:1px solid var(--line);border-radius:8px;padding:10px;height:190px;overflow-y:auto;font-size:14px;line-height:1.7}
+.price{font-size:22px;color:var(--gold2);font-weight:bold;text-shadow:0 0 14px rgba(255,170,70,.4)}
+.item-card{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:6px 0}
+.item-card::before{content:attr(data-kanji);position:absolute;right:2px;top:-26px;font-size:104px;line-height:1;color:rgba(232,207,148,.07);pointer-events:none}
+.item-card>*{position:relative}
+.item-card.genre-wa{background:linear-gradient(135deg,rgba(90,30,28,.5),rgba(20,12,10,.6) 65%)}
+.item-card.genre-west{background:linear-gradient(135deg,rgba(30,42,78,.5),rgba(12,12,20,.6) 65%)}
+.item-card.genre-mod{background:linear-gradient(135deg,rgba(24,66,44,.48),rgba(10,16,12,.6) 65%)}
+.item-card.curse-3{box-shadow:inset 0 0 26px rgba(150,40,30,.28)}
+.item-card.curse-4{box-shadow:inset 0 0 38px rgba(170,35,25,.45);border-color:#7a3a30}
+.item-card.curse-5{box-shadow:inset 0 0 52px rgba(190,30,20,.62),0 0 16px rgba(170,35,25,.3);border-color:#9a4034}
+#log{background:rgba(8,6,4,.9);border:1px solid var(--line);border-radius:8px;padding:10px;height:190px;overflow-y:auto;font-size:14px;line-height:1.7}
 #log.sys{color:var(--muted)}#log.hinako{color:#e8b7d4}#log.bad{color:#e08a80}#log.good{color:#a8d89a}#log.npc{color:#cdbf9f}
-.npcrow{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed #3a2c1c;font-size:14px}
-.npcrow.out{opacity:.4;text-decoration:line-through}
+.npcrow{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed #3a2c1c;font-size:14px;position:relative}
+.npcrow.out{opacity:.4}
+.npcrow.out .npcname{text-decoration:line-through}
 .npcrow.lead{color:var(--gold2);font-weight:bold}
-.hinako-box{border-left:3px solid #b76a9a;background:#241a20;padding:9px 12px;border-radius:0 8px 8px 0;margin:10px 0;font-size:15px;line-height:1.6}
-.hinako-box.serious{border-left-color:var(--red);background:#261512}
-.overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:100;display:none;align-items:flex-start;justify-content:center;overflow-y:auto;padding:24px 14px}
+.pop{display:block;margin:4px 0 2px;padding:6px 10px;background:rgba(46,32,18,.96);border:1px solid var(--gold);border-radius:12px;border-bottom-left-radius:2px;color:#f2e3c2;font-size:14px;font-weight:normal;line-height:1.5;box-shadow:0 4px 16px rgba(0,0,0,.6);animation:popin .38s cubic-bezier(.2,1.6,.4,1) both}
+.pop.complain{border-color:#b05a44;background:rgba(52,26,18,.96);color:#f4d2c2}
+.pop.drop{border-color:#6a5a44;color:var(--muted)}
+@keyframes popin{from{opacity:0;transform:translateY(8px) scale(.85)}to{opacity:1;transform:translateY(0) scale(1)}}
+.hinako-box{border-left:3px solid #b76a9a;background:rgba(32,20,28,.9);padding:9px 12px;border-radius:0 8px 8px 0;margin:10px 0;font-size:15px;line-height:1.6}
+.hinako-box.serious{border-left-color:var(--red);background:rgba(38,16,13,.94)}
+.eyes{display:inline-block;margin-right:6px;letter-spacing:5px;color:#5a4a52;font-size:12px;vertical-align:middle}
+.hinako-box.serious .eyes{color:#ff4a38;text-shadow:0 0 8px rgba(255,60,40,.95),0 0 18px rgba(255,40,25,.6)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:100;display:none;align-items:flex-start;justify-content:center;overflow-y:auto;padding:24px 14px}
 .overlay.open{display:flex}
-.sheet{background:var(--panel);border:1px solid var(--gold);border-radius:12px;padding:18px;max-width:520px;width:100%}
+.sheet{background:#1c150f;border:1px solid var(--gold);border-radius:12px;padding:18px;max-width:520px;width:100%}
 .sheet h2{color:var(--gold2);margin-top:0}
 .codexgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .codexitem{border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13px}
@@ -53,9 +89,15 @@ label{font-size:14px;color:var(--muted)}
 .offer{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tag{font-size:11px;color:var(--muted)}
 hr{border:none;border-top:1px dashed var(--line);margin:12px 0}
+@media (prefers-reduced-motion:reduce){
+ body::before,body.low-sanity::after{animation:none}
+ .pop,body.night #app p,body.night #app h2{animation-duration:.01s}
+ #darken,html,body{transition:none}
+}
 </style>
 </head>
 <body>
+<div id="darken"></div>
 <div id="hud" style="display:none">
 <div class="stats">
 <span id="hud-day"></span>
@@ -76,7 +118,7 @@ hr{border:none;border-top:1px dashed var(--line);margin:12px 0}
 
 <script>
 "use strict";
-const VERSION="v0.1";
+const VERSION="v0.2";
 const $=id=>document.getElementById(id);
 const app=$("app");
 const yen=n=>"¥"+Math.round(n).toLocaleString("ja-JP");
@@ -260,12 +302,43 @@ function makeInstance(id){
 }
 function cursePips(c){return "◆".repeat(c)+"◇".repeat(5-c)}
 function genreTag(g){return `<span class="genre ${GENRES[g].cls}">${GENRES[g].name}</span>`}
+const ITEM_KANJI={doll2:"雛",katana:"刀",juzu:"珠",mirror:"鏡",kimono:"嫁",bell:"鈴",box:"箱",mask:"面",paint:"画",candle:"燭",contract:"契",clock:"時",goblet:"杯",key:"鍵",dollw:"人",music:"音",phone:"話",sd:"写",camera:"眼",game:"遊",tape:"録",shoes:"靴",radio:"声",umbrella:"雨",final:"封"};
 function itemCardHTML(it,extra=""){
- return `<h3>${it.base.icon} ${it.base.name}</h3>
+ const kanji=ITEM_KANJI[it.base.id]||"呪";
+ return `<div class="item-card genre-${it.base.genre} curse-${it.curse}" data-kanji="${kanji}"><h3>${it.base.icon} ${it.base.name}</h3>
  <p>${genreTag(it.base.genre)} <span class="tag">呪い（${GENRES[it.base.genre].curseName}）</span> <span class="curse">${cursePips(it.curse)}</span></p>
- <p class="muted">${it.base.desc}</p>${extra}`;
+ <p class="muted">${it.base.desc}</p>${extra}</div>`;
+}
+function setDarken(v){const d=$("darken");if(d)d.style.opacity=clamp(v,0,0.5)}
+let lastPop=null;
+function setPop(npcId,text,kind=""){lastPop={npcId,text,kind}}
+const COMPLAINTS={
+ shizue:["「あらあら、若い人は気が早いこと」","「……その品、主人の形見に似ておりましてね」"],
+ soma:["「バイト風情が、俺と競る気か」","「いい度胸だ。だが、勝つのは俺だ」"],
+ misaki:["「ちょ、待って待って！ それ私のネタ！」","「視聴者〜！ あのバイト、横取りしてくる！」"],
+ mio:["「やめて。その呪い、あんたには重い」","「……本気なのね。なら、私も本気でいく」"],
+ reseller:["「おいおい、相場超えてるやろ」","「兄ちゃん、それ転売しても赤字やで」"],
+ rival:["「ほう、バイト君も勝負に出るか」","「その値段、うちなら出さないな」"],
+ student:["「えっ、待ってください！ それ欲しいんです！」","「バイト代、全部つぎ込みますから！」"],
+ director:["「その品は私の画に必要なんだ」","「若造が、見る目だけはあるようだな」"],
+ fortune:["「星が騒いでいる……あんた、何者？」","「運命の糸が、絡まってきたわね」"],
+ ojou:["「あら、バイトさんが私と競るの？」","「お金なら、いくらでもありますのよ」"],
+ vip:["（通訳）「面白い。続けろ、と」","仮面の向こうで、何かが笑った気がした。"],
+};
+function complaintPop(candidates,it,price){
+ const act=candidates.filter(x=>x.active!==false);
+ if(!act.length)return;
+ const scored=act.map(x=>{
+  const npc=x.npc;let sc=affinity(npc,it);
+  if(npc.hatesLosing||npc.pride)sc+=0.35;
+  if(x.limit&&price>x.limit*0.75)sc+=0.3;
+  return {x,sc:sc+Math.random()*0.25};
+ }).sort((a,b)=>b.sc-a.sc);
+ const npc=scored[0].x.npc;
+ setPop(npc.id,pick(COMPLAINTS[npc.id]||["「……」"]),"complain");
 }
 function hud(){
+ document.body.classList.toggle("low-sanity",!!(S&&S.sanity<=30));
  if(!S){$("hud").style.display="none";return}
  $("hud").style.display="block";
  $("hud-day").innerHTML=`<b>${S.day}日目</b>/7日`;
@@ -279,7 +352,7 @@ function logLine(text,cls=""){
  const el=$("log");if(el){const d=document.createElement("div");if(cls)d.className=cls;d.innerHTML=text;el.appendChild(d);el.scrollTop=el.scrollHeight}
 }
 function logHTML(){return `<div id="log">${S.log.slice(-60).map(l=>`<div class="${l.cls}">${l.text}</div>`).join("")}</div>`}
-function hinako(text,serious=false){return `<div class="hinako-box${serious?" serious":""}">🎎 雛子「${text}」</div>`}
+function hinako(text,serious=false){return `<div class="hinako-box${serious?" serious":""}"><span class="eyes">●●</span>雛子「${text}」</div>`}
 function borrowBtnHTML(){return `<button class="btn small danger" id="btn-borrow">雛子から5万円借りる（正気-10）</button>`}
 function bindBorrow(refresh){
  const b=$("btn-borrow");if(!b)return;
@@ -325,9 +398,9 @@ $("btn-settings2").onclick=()=>{initAudio();showSettings()};
 
 /* ---------- title / intro ---------- */
 function titleScreen(){
- S=null;hud();
+ S=null;document.body.classList.remove("night");setDarken(0);lastPop=null;hud();
  app.innerHTML=`
- <h1>呪物オークション</h1>
+ <h1>呪物オークション<span class="stamp">血判</span></h1>
  <div class="sub">午前二時だけ開く骨董屋、七日間の競り</div>
  <div class="card">
   <p>高時給の深夜バイトに受かったら、骨董屋だった。</p>
@@ -399,6 +472,7 @@ function npcLimit(npc,it){
  return Math.min(lim,npc.budget-npc.spent);
 }
 function startDay(){
+ document.body.classList.remove("night");setDarken(0);lastPop=null;
  hud();
  if(S.day>=7){finalDay();return}
  drawNPCs();
@@ -530,6 +604,7 @@ function leaderName(){
 }
 function renderAuction(msg=""){
  hud();const it=A.it;
+ setDarken((A.price/Math.max(1,it.start)-1)*0.16);
  app.innerHTML=`<div class="card"><h2>${S.day}日目・競り ${lotIndex+1}/3</h2>
  ${itemCardHTML(it)}
  <p>現在価格 <span class="price">${yen(A.price)}</span></p>
@@ -537,7 +612,7 @@ function renderAuction(msg=""){
  ${msg?hinako(msg):""}
  <hr>
  ${A.npcs.map(x=>`<div class="npcrow ${x.active?"":"out"} ${A.leader===x.npc.id?"lead":""}">
-   <span>${x.npc.name}<span class="tag"> ${x.npc.role}</span></span>
+   <span><span class="npcname">${x.npc.name}</span><span class="tag"> ${x.npc.role}</span>${lastPop&&lastPop.npcId===x.npc.id?`<span class="pop ${lastPop.kind}">${lastPop.text}</span>`:""}</span>
    <span class="tag">${x.active?(A.leader===x.npc.id?"最高入札中":"参加中"):"降りた"}／今日の落札 ${yen(x.npc.spent)}</span></div>`).join("")}
  </div>
  <div class="card">
@@ -564,8 +639,9 @@ async function playerRaise(pct){
   if(x.npc.mimic&&(pct>=0.4||A.playerRaises>=3))x.limit*=1.07;
   if(x.npc.hatesLosing&&!x.extended){x.limit*=1.12;x.extended=true}
  });
+ complaintPop(A.npcs,A.it,A.price);
  renderAuction();
- await wait(420);
+ await wait(900);
  await npcRound();
 }
 async function npcRound(){
@@ -583,13 +659,17 @@ async function npcRound(){
     if(A.price<=round1k(A.price))A.price=Math.max(A.price,round1k(A.price));
     A.leader=x.npc.id;someoneRaised=true;se("bid");
     const near=A.price>x.limit*0.8;
-    logLine(`${x.npc.name}が ${yen(A.price)}。${pick(near?x.npc.lines.near:x.npc.lines.bid)}`,"npc");
-    renderAuction();await wait(460);
+    const line=pick(near?x.npc.lines.near:x.npc.lines.bid);
+    setPop(x.npc.id,line,near?"complain":"");
+    logLine(`${x.npc.name}が ${yen(A.price)}。${line}`,"npc");
+    renderAuction();await wait(720);
     if(A.playerIn)break; // back to player after each NPC raise
    }else{
     x.active=false;se("drop");
-    logLine(`${x.npc.name}が降りた。${pick(x.npc.lines.drop)}`,"npc");
-    renderAuction();await wait(360);
+    const dline=pick(x.npc.lines.drop);
+    setPop(x.npc.id,dline,"drop");
+    logLine(`${x.npc.name}が降りた。${dline}`,"npc");
+    renderAuction();await wait(600);
    }
   }
   if(A.playerIn&&A.leader!=="player")break;
@@ -611,11 +691,13 @@ async function npcRound(){
 async function playerDrop(){
  if(A.busy)return;A.busy=true;A.playerIn=false;se("drop");
  logLine("あなたは降りた。競りは続く……","sys");
- renderAuction();await wait(420);
+ const lead=A.npcs.find(x=>x.npc.id===A.leader);
+ if(lead)setPop(lead.npc.id,pick(lead.npc.lines.win),"");
+ renderAuction();await wait(700);
  await npcRound();
 }
 function finishLot(winner){
- const it=A.it;se("gavel");
+ const it=A.it;se("gavel");setDarken(0.08);
  let msg="";
  if(winner==="player"){
   S.money-=A.price;it.paid=A.price;S.inventory.push(it);codexMark(it.id,"bought");
@@ -641,6 +723,7 @@ function finishLot(winner){
 
 /* ---------- night prep / countermeasures ---------- */
 function prepPhase(){
+ setDarken(0);lastPop=null;
  hud();
  const render=()=>{
   app.innerHTML=`<div class="card"><h2>${S.day}日目・夜の支度</h2>
@@ -676,6 +759,7 @@ function prepPhase(){
 
 /* ---------- night ---------- */
 function nightPhase(){
+ document.body.classList.add("night");setDarken(0.35);lastPop=null;
  hud();
  const lines=[];
  const held=S.inventory.filter(it=>!it.purified&&it.protection!=="ofuda"&&it.protection!=="hinako");
@@ -746,6 +830,7 @@ function nightPhase(){
 /* ---------- day 7: final VIP auction (player sells) ---------- */
 let F=null;
 function finalDay(){
+ document.body.classList.remove("night");setDarken(0.15);lastPop=null;
  hud();S.log=[];
  logLine("―― 7日目・最終VIP競売。今夜は、あなたが売る側だ。","sys");
  const guests=[...shuffle(NPCS).slice(0,3),VIP].map(n=>({...n,budget:n.budget[1],spent:0,hotGenre:pick(["wa","west","mod"])}));
@@ -776,19 +861,20 @@ function finalSellNext(){
 }
 function renderFinal(msg=""){
  hud();const c=F.current,it=c.it;
+ setDarken(0.12+(c.price/Math.max(1,it.value)-0.55)*0.25);
  app.innerHTML=`<div class="card"><h2>最終競売 ${F.index+1}/${F.queue.length}</h2>
  ${itemCardHTML(it,`<p class="muted">仕入 ${yen(it.paid)}${it.purified?"／祓い済み":""}</p>`)}
  <p>現在の提示 <span class="price">${yen(c.price)}</span></p>
  <p class="muted">最高提示：${c.leader?c.leader.name:"まだ誰も"}／売れば所持金 ${yen(S.money+c.price)}</p>
  ${msg?hinako(msg):""}
  <hr>
- ${c.bidders.map(b=>`<div class="npcrow ${b.active?"":"out"} ${c.leader===b.npc?"lead":""}"><span>${b.npc.name}</span><span class="tag">${b.active?"参加中":"降りた"}</span></div>`).join("")}
+ ${c.bidders.map(b=>`<div class="npcrow ${b.active?"":"out"} ${c.leader===b.npc?"lead":""}"><span><span class="npcname">${b.npc.name}</span>${lastPop&&lastPop.npcId===b.npc.id?`<span class="pop ${lastPop.kind}">${lastPop.text}</span>`:""}</span><span class="tag">${b.active?"参加中":"降りた"}</span></div>`).join("")}
  </div>
  <button class="btn primary" id="btn-accept" ${c.leader?"":"disabled"}>${yen(c.price)} で売る</button>
  <button class="btn" id="btn-holdout">もう少し粘る</button>
  <div class="card">${logHTML()}</div>`;
  $("btn-accept").onclick=()=>finalAccept();
- $("btn-holdout").onclick=()=>finalRound(false);
+ $("btn-holdout").onclick=()=>{complaintPop(c.bidders.map(b=>({npc:b.npc,active:b.active,limit:b.limit})),it,c.price);renderFinal();setTimeout(()=>finalRound(false),650)};
 }
 async function finalRound(first){
  const c=F.current;c.rounds++;
@@ -798,12 +884,16 @@ async function finalRound(first){
   const next=round1k(c.price*(1+rnd(0.08,0.22)));
   if(next<=b.limit&&Math.random()<0.85){
    c.price=next;c.leader=b.npc;raised=true;se("bid");
-   logLine(`${b.npc.name}が ${yen(c.price)}。${pick(b.npc.lines.bid)}`,"npc");
-   renderFinal();await wait(480);break;
+   const fline=pick(c.price>b.limit*0.8?b.npc.lines.near:b.npc.lines.bid);
+   setPop(b.npc.id,fline,c.price>b.limit*0.8?"complain":"");
+   logLine(`${b.npc.name}が ${yen(c.price)}。${fline}`,"npc");
+   renderFinal();await wait(720);break;
   }else if(c.price>b.limit*0.85){
    b.active=false;se("drop");
-   logLine(`${b.npc.name}が降りた。${pick(b.npc.lines.drop)}`,"npc");
-   renderFinal();await wait(360);
+   const fdline=pick(b.npc.lines.drop);
+   setPop(b.npc.id,fdline,"drop");
+   logLine(`${b.npc.name}が降りた。${fdline}`,"npc");
+   renderFinal();await wait(600);
   }
  }
  if(!c.leader){const best=[...c.bidders].sort((a,b)=>b.limit-a.limit)[0];c.price=Math.max(10000,round1k(best.limit*0.9));c.leader=best.npc;logLine(`${best.npc.name}が ${yen(c.price)} を提示した。`,"npc")}
@@ -822,6 +912,7 @@ function finalAccept(){
  F.index++;hud();finalSellNext();
 }
 function finalLot(){
+ setDarken(0.3);lastPop=null;
  const it=makeInstance("final");codexMark("final","seen");
  app.innerHTML=`<div class="card"><h2>最終の品</h2>
  ${itemCardHTML(it)}
@@ -847,6 +938,7 @@ function finalLot(){
 
 /* ---------- ending ---------- */
 function ending(clear,reason){
+ document.body.classList.remove("night");setDarken(0);lastPop=null;
  hud();
  records.best=Math.max(records.best,S.money);
  let title="",body="",rank="";
